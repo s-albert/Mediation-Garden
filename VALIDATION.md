@@ -34,3 +34,14 @@ Physical-device testing is still appropriate for calls/audio focus, Bluetooth an
 cloud document providers, and vendor-specific battery restrictions. The device smoke test covers
 navigation, audio decoding, backup validation/idempotence, pause/resume, Activity recreation,
 one log entry per session, and cleanup after stopping.
+
+## Zen Garden integration — 2026-10-28
+
+- JDK: JetBrains Runtime 17.0.14.
+- Passed: assembleDebug, testDebugUnitTest, lintDebug, assembleDebugAndroidTest.
+- Added device checks for Zen Garden navigation, all three gesture tools, canvas rendering,
+  undo/redo, saved drawing/settings restoration and clearing. Existing garden preferences
+  are restored after the check.
+- Device checks were not executed: no device is attached and Pixel_9a emulator startup
+  fails because hardware acceleration is unavailable in this environment.
+- Garden storage is independent of the existing JSON backup format.

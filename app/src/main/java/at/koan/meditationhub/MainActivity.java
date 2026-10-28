@@ -111,7 +111,7 @@ public final class MainActivity extends Activity {
         TextView brand=text("  MeditationHub",20,ACCENT); brand.setPadding(dp(12),dp(14),dp(12),dp(10)); root.addView(brand);
         HorizontalScrollView navScroll=new HorizontalScrollView(this); navScroll.setHorizontalScrollBarEnabled(false);
         LinearLayout nav=new LinearLayout(this);
-        for(String tab:new String[]{"Timer","Profiles","Chants","Logbook","Backup"}) {
+        for(String tab:new String[]{"Timer","Profiles","Chants","Zen Garden","Logbook","Backup"}) {
             Button b=button(tab,()->show(tab)); if(tab.equals(name)) b.setTextColor(ACCENT); nav.addView(b);
         }
         navScroll.addView(nav); root.addView(navScroll);
@@ -122,6 +122,7 @@ public final class MainActivity extends Activity {
         setContentView(root); root.requestApplyInsets();
         try {
             switch(name) {
+                case "Zen Garden": zenGarden(); break;
                 case "Profiles": profiles(); break;
                 case "Chants": chants(); break;
                 case "Logbook": logs(); break;
@@ -129,6 +130,42 @@ public final class MainActivity extends Activity {
                 default: timer();
             }
         } catch(Exception e) { message("Could not open data",e.getMessage()); }
+    }
+    private void zenGarden() {
+        title("Zen Garden");
+        note("Drag to rake, outline a stone, or plant grass. Your garden saves automatically.");
+        ZenGardenView garden=new ZenGardenView(this);
+        Spinner tool=select(content,"Garden tool",new String[]{"Rake","Stone","Grass"},0);
+        tool.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            public void onItemSelected(AdapterView<?> parent,View view,int position,long id) {
+                garden.setTool(new String[]{"Rake","Stone","Grass"}[position]);
+            }
+            public void onNothingSelected(AdapterView<?> parent) {}
+        });
+        LinearLayout tools=new LinearLayout(this);
+        Button undo=button("Undo",garden::undo), redo=button("Redo",garden::redo);
+        tools.addView(undo,new LinearLayout.LayoutParams(0,-2,1));
+        tools.addView(redo,new LinearLayout.LayoutParams(0,-2,1));
+        tools.addView(button("New",()->new AlertDialog.Builder(this).setTitle("Start a new garden?")
+            .setMessage("This clears the sand, stones and grass.").setNegativeButton("Cancel",null)
+            .setPositiveButton("Clear",(d,w)->garden.clear()).show()),new LinearLayout.LayoutParams(0,-2,1));
+        garden.setOnChanged(()-> { undo.setEnabled(garden.canUndo()); redo.setEnabled(garden.canRedo()); });
+        undo.setEnabled(garden.canUndo()); redo.setEnabled(garden.canRedo()); content.addView(tools);
+        command("Rake options",()-> {
+            LinearLayout b=form();
+            EditText teeth=number(b,"Teeth (1–20)",garden.getTeeth());
+            EditText spacing=number(b,"Tooth spacing (2–15)",garden.getSpacing());
+            EditText angle=number(b,"Rake angle (0–180 degrees)",garden.getAngle());
+            AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Rake options").setView(scroll(b))
+                .setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();
+            dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v-> {
+                try {
+                    garden.configure(read(teeth,1,20,"Teeth"),read(spacing,2,15,"Spacing"),read(angle,0,180,"Angle"));
+                    dialog.dismiss();
+                } catch(Exception e) { toast(e.getMessage()); }
+            })); dialog.show();
+        });
+        content.addView(garden,new LinearLayout.LayoutParams(-1,dp(480)));
     }
     private void timer() {
         title("A little space to be.");

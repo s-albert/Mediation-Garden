@@ -86,3 +86,18 @@ Bluetooth/headphones, document providers, and vendor battery management are stil
 The files in app/src/main/assets are copied byte-for-byte from WindowsPhoneApplication/Sounds
 in the original repository. Ownership of existing code and assets remains with their respective
 owners. This port does not assign a new license to the original material.
+
+## Zen Garden
+
+The separate Zen Garden tab adapts the supplied WebMoment ZenGarden desktop project
+(`ZenGardenControl/Ground.cs`, `Rechen.cs`, `Stone.cs`, `Grass.cs`, and `Preferences.cs`)
+to a native Android canvas. Drag with Rake to make grooves; select Stone and draw a
+closed outline, or select Grass and drag to size a patch. Rake options set teeth,
+spacing and angle. Undo/redo applies to all three tools. New clears the garden after
+confirmation. The drawing, history and rake settings save locally across navigation,
+rotation and restarts. Stones cover grooves. The garden uses proportional coordinates
+so it fits the view after resizing.
+
+Desktop keyboard/mouse controls are replaced by touch tools. Windows VR integration,
+clipboard photography and XML preferences are not ported. Garden data is local and
+is currently separate from the profiles/chants/logbook JSON backup.

@@ -19,12 +19,13 @@ public final class SmokeInstrumentation extends Instrumentation {
             Context c=getTargetContext();
             Intent launch=new Intent(c,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             Activity activity=startActivitySync(launch); waitForIdleSync();
-            for(String tab:new String[]{"Profiles","Chants","Logbook","Backup","Timer"}) {
+            for(String tab:new String[]{"Profiles","Chants","Zen Garden","Logbook","Backup","Timer"}) {
                 runOnMainSync(()-> {
                     View button=find(activity.getWindow().getDecorView(),tab);
                     require(button!=null,"Missing navigation: "+tab); button.performClick();
                 }); waitForIdleSync();
             }
+            runOnMainSync(()->checkGarden(c));
             for(String sound:Profile.FILES) {
                 MediaPlayer player=new MediaPlayer();
                 try(AssetFileDescriptor asset=c.getAssets().openFd(sound)) {
@@ -64,7 +65,42 @@ public final class SmokeInstrumentation extends Instrumentation {
             result.putString("stream","FAIL: "+android.util.Log.getStackTraceString(error)); finish(Activity.RESULT_CANCELED,result);
         }
     }
-    private static void require(boolean condition,String message) { if(!condition) throw new AssertionError(message); }
+    private void checkGarden(Context c) {
+        android.content.SharedPreferences prefs=c.getSharedPreferences("zen_garden",Context.MODE_PRIVATE);
+        Map<String,?> before=prefs.getAll();
+        try {
+            ZenGardenView garden=new ZenGardenView(c); garden.layout(0,0,600,800); garden.clear();
+            for(String tool:new String[]{"Rake","Stone","Grass"}) {
+                garden.setTool(tool);
+                long now=SystemClock.uptimeMillis();
+                int[] types={MotionEvent.ACTION_DOWN,MotionEvent.ACTION_MOVE,MotionEvent.ACTION_MOVE,MotionEvent.ACTION_UP};
+                float[] xs={100,200,250,100}, ys={100,100,250,100};
+                for(int i=0;i<types.length;i++) {
+                    MotionEvent event=MotionEvent.obtain(now,now+i*20,types[i],xs[i],ys[i],0);
+                    garden.onTouchEvent(event); event.recycle();
+                }
+            }
+            android.graphics.Bitmap image=android.graphics.Bitmap.createBitmap(600,800,android.graphics.Bitmap.Config.ARGB_8888);
+            garden.draw(new android.graphics.Canvas(image)); image.recycle();
+            require(garden.canUndo(),"Garden gestures were not recorded");
+            garden.undo(); require(garden.canRedo(),"Garden undo failed"); garden.redo();
+            garden.configure(12,7,90);
+            ZenGardenView restored=new ZenGardenView(c);
+            require(restored.canUndo() && restored.getTeeth()==12 && restored.getSpacing()==7 && restored.getAngle()==90,
+                "Garden did not survive view recreation");
+            restored.undo(); restored.undo(); restored.undo();
+            require(!restored.canUndo() && restored.canRedo(),"Garden history does not contain three gestures");
+            restored.clear(); require(!restored.canUndo() && !restored.canRedo(),"New garden retained history");
+        } finally {
+            android.content.SharedPreferences.Editor editor=prefs.edit().clear();
+            for(Map.Entry<String,?> entry:before.entrySet()) {
+                Object value=entry.getValue();
+                if(value instanceof String) editor.putString(entry.getKey(),(String)value);
+                else if(value instanceof Integer) editor.putInt(entry.getKey(),(Integer)value);
+            }
+            editor.commit();
+        }
+    }    private static void require(boolean condition,String message) { if(!condition) throw new AssertionError(message); }
     private View find(View view,String text) {
         if(view instanceof Button && ((Button)view).getText().toString().equals(text)) return view;
         if(view instanceof ViewGroup) for(int i=0;i<((ViewGroup)view).getChildCount();i++) {
