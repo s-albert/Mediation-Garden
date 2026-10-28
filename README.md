@@ -101,3 +101,5 @@ so it fits the view after resizing.
 Desktop keyboard/mouse controls are replaced by touch tools. Windows VR integration,
 clipboard photography and XML preferences are not ported. Garden data is local and
 is currently separate from the profiles/chants/logbook JSON backup.
+
+While raking, place a second finger on the garden to align the rake with the line between your fingers. Move either finger to turn the rake; lift either finger to continue drawing with one finger at the last orientation. One gesture remains one undo action.

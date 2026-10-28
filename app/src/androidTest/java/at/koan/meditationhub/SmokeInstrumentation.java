@@ -91,6 +91,27 @@ public final class SmokeInstrumentation extends Instrumentation {
             restored.undo(); restored.undo(); restored.undo();
             require(!restored.canUndo() && restored.canRedo(),"Garden history does not contain three gestures");
             restored.clear(); require(!restored.canUndo() && !restored.canRedo(),"New garden retained history");
+            restored.layout(0,0,600,800); restored.setTool("Rake");
+            touch(restored,MotionEvent.ACTION_DOWN,new int[]{7},new float[]{100,100});
+            touch(restored,MotionEvent.ACTION_POINTER_DOWN | (1<<MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+                new int[]{7,12},new float[]{100,100,200,100});
+            // Reorder pointer indices: IDs must still identify the drawing finger.
+            touch(restored,MotionEvent.ACTION_MOVE,new int[]{12,7},new float[]{210,300,110,100});
+            touch(restored,MotionEvent.ACTION_POINTER_UP | (1<<MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+                new int[]{12,7},new float[]{210,300,110,100});
+            touch(restored,MotionEvent.ACTION_UP,new int[]{12},new float[]{220,310});
+            try {
+                JSONObject stroke=new JSONArray(prefs.getString("drawing","[]")).getJSONObject(0);
+                JSONArray dirs=stroke.getJSONArray("directions");
+                require(Math.abs(dirs.getDouble(1))<.001,"Two-finger horizontal alignment failed");
+                double diagonal=Math.atan2(200.0/800,100.0/600);
+                require(Math.abs(dirs.getDouble(2)-diagonal)<.001,"Rake did not follow fingers in a rectangular view");
+                require(Math.abs(dirs.getDouble(1))<.001,"Rotation changed earlier grooves");
+                require(stroke.getJSONArray("breaks").getBoolean(4),"Primary finger handoff joined distant positions");
+                require(stroke.getJSONArray("points").getInt(4)==183,"Pointer reordering changed the drawing finger");
+            } catch(JSONException error) { throw new AssertionError(error); }
+            restored.undo(); require(!restored.canUndo() && restored.canRedo(),"Two-finger stroke was not one undo action");
+            restored.redo();
         } finally {
             android.content.SharedPreferences.Editor editor=prefs.edit().clear();
             for(Map.Entry<String,?> entry:before.entrySet()) {
@@ -100,7 +121,21 @@ public final class SmokeInstrumentation extends Instrumentation {
             }
             editor.commit();
         }
-    }    private static void require(boolean condition,String message) { if(!condition) throw new AssertionError(message); }
+    }    private void touch(ZenGardenView garden,int action,int[] ids,float[] xy) {
+        MotionEvent.PointerProperties[] properties=new MotionEvent.PointerProperties[ids.length];
+        MotionEvent.PointerCoords[] coordinates=new MotionEvent.PointerCoords[ids.length];
+        for(int i=0;i<ids.length;i++) {
+            properties[i]=new MotionEvent.PointerProperties(); properties[i].id=ids[i];
+            properties[i].toolType=MotionEvent.TOOL_TYPE_FINGER;
+            coordinates[i]=new MotionEvent.PointerCoords(); coordinates[i].x=xy[i*2]; coordinates[i].y=xy[i*2+1];
+            coordinates[i].pressure=1; coordinates[i].size=1;
+        }
+        long now=SystemClock.uptimeMillis();
+        MotionEvent event=MotionEvent.obtain(now,now,action,ids.length,properties,coordinates,0,0,1,1,0,0,
+            InputDevice.SOURCE_TOUCHSCREEN,0);
+        require(garden.onTouchEvent(event),"Garden rejected touch event"); event.recycle();
+    }
+    private static void require(boolean condition,String message) { if(!condition) throw new AssertionError(message); }
     private View find(View view,String text) {
         if(view instanceof Button && ((Button)view).getText().toString().equals(text)) return view;
         if(view instanceof ViewGroup) for(int i=0;i<((ViewGroup)view).getChildCount();i++) {

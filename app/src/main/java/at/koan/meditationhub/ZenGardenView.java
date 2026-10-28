@@ -13,7 +13,10 @@ public final class ZenGardenView extends View {
     private final ArrayList<JSONObject> actions=new ArrayList<>(), undone=new ArrayList<>();
     private final SharedPreferences prefs;
     private JSONObject current;
-    private JSONArray points;
+    private JSONArray points, directions, breaks;
+    private int primaryId, secondaryId=-1;
+    private double direction;
+    private boolean lift;
     private String tool="Rake";
     private int teeth=9, spacing=5, angle=0;
     private Runnable changed=()->{};
@@ -63,11 +66,19 @@ public final class ZenGardenView extends View {
         // Stones mask the rake: grooves cannot cross their surface.
         for(JSONObject a:visible) if("Rake".equals(a.optString("tool"))) {
             paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(2); paint.setStrokeCap(Paint.Cap.ROUND);
-            Path p=path(a); double rad=Math.toRadians(a.optInt("angle"));
+            JSONArray pts=a.optJSONArray("points"), dirs=a.optJSONArray("directions"), gaps=a.optJSONArray("breaks");
+            if(pts==null) continue;
             for(int t=0;t<a.optInt("teeth",9);t++) {
                 float offset=(t-(a.optInt("teeth",9)-1)/2f)*a.optInt("spacing",5)*2;
-                canvas.save(); canvas.translate((float)Math.cos(rad)*offset,(float)Math.sin(rad)*offset);
-                paint.setColor(0xffa39374); canvas.drawPath(p,paint); canvas.translate(2,2);
+                Path p=new Path();
+                for(int i=0;i+1<pts.length();i+=2) {
+                    double rad=dirs==null?Math.toRadians(a.optInt("angle")):dirs.optDouble(i/2);
+                    float x=(float)pts.optDouble(i)+(float)Math.cos(rad)*offset;
+                    float y=(float)pts.optDouble(i+1)+(float)Math.sin(rad)*offset;
+                    if(i==0 || (gaps!=null && gaps.optBoolean(i/2))) p.moveTo(x,y); else p.lineTo(x,y);
+                }
+                paint.setColor(0xffa39374); canvas.drawPath(p,paint);
+                canvas.save(); canvas.translate(2,2);
                 paint.setColor(0xffeee0bd); canvas.drawPath(p,paint); canvas.restore();
             }
         }
@@ -97,29 +108,71 @@ public final class ZenGardenView extends View {
         points.put(Math.round(Math.max(0,Math.min(1000,x*1000/Math.max(1,getWidth())))));
         points.put(Math.round(Math.max(0,Math.min(1000,y*1000/Math.max(1,getHeight())))));
     }
+    private void sample(MotionEvent event,int history) {
+        int first=event.findPointerIndex(primaryId), second=event.findPointerIndex(secondaryId);
+        if(first<0) return;
+        float x=history<0?event.getX(first):event.getHistoricalX(first,history);
+        float y=history<0?event.getY(first):event.getHistoricalY(first,history);
+        if("Rake".equals(current.optString("tool")) && second>=0) {
+            float dx=(history<0?event.getX(second):event.getHistoricalX(second,history))-x;
+            float dy=(history<0?event.getY(second):event.getHistoricalY(second,history))-y;
+            // Convert to the garden's proportional coordinates so the rendered rake
+            // follows the fingers even when the view is not square.
+            if(Math.hypot(dx,dy)>1) direction=Math.atan2(dy/Math.max(1,getHeight()),dx/Math.max(1,getWidth()));
+        }
+        point(x,y);
+        try { directions.put(direction); breaks.put(lift); }
+        catch(JSONException impossible) { throw new IllegalStateException(impossible); }
+        lift=false;
+    }
     @Override public boolean onTouchEvent(MotionEvent event) {
         switch(event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 if(getParent()!=null) getParent().requestDisallowInterceptTouchEvent(true);
-                points=new JSONArray(); current=new JSONObject();
-                try { current.put("tool",tool).put("teeth",teeth).put("spacing",spacing).put("angle",angle).put("points",points); }
+                primaryId=event.getPointerId(0); secondaryId=-1; lift=false;
+                direction=Math.toRadians(angle);
+                points=new JSONArray(); directions=new JSONArray(); breaks=new JSONArray(); current=new JSONObject();
+                try { current.put("tool",tool).put("teeth",teeth).put("spacing",spacing).put("angle",angle)
+                    .put("points",points).put("directions",directions).put("breaks",breaks); }
                 catch(JSONException impossible) { throw new IllegalStateException(impossible); }
-                point(event.getX(),event.getY()); break;
+                sample(event,-1); break;
+            case MotionEvent.ACTION_POINTER_DOWN:
+                if(current!=null) {
+                    if(secondaryId<0) secondaryId=event.getPointerId(event.getActionIndex());
+                    sample(event,-1);
+                } break;
             case MotionEvent.ACTION_MOVE:
                 if(current!=null) {
-                    for(int i=0;i<event.getHistorySize();i++) point(event.getHistoricalX(i),event.getHistoricalY(i));
-                    point(event.getX(),event.getY());
+                    for(int i=0;i<event.getHistorySize();i++) sample(event,i);
+                    sample(event,-1);
+                } break;
+            case MotionEvent.ACTION_POINTER_UP:
+                if(current!=null) {
+                    sample(event,-1);
+                    int removed=event.getPointerId(event.getActionIndex());
+                    if(removed==primaryId) {
+                        primaryId=-1;
+                        for(int i=0;i<event.getPointerCount();i++) if(i!=event.getActionIndex()) {
+                            primaryId=event.getPointerId(i); break;
+                        }
+                        lift=true; // Do not draw a line between the two finger positions.
+                    }
+                    secondaryId=-1;
+                    for(int i=0;i<event.getPointerCount();i++) {
+                        int id=event.getPointerId(i);
+                        if(id!=removed && id!=primaryId) { secondaryId=id; break; }
+                    }
                 } break;
             case MotionEvent.ACTION_UP:
                 if(current!=null) {
-                    point(event.getX(),event.getY());
-                    if(!"Stone".equals(tool) || points.length()>=6) { actions.add(current); undone.clear(); }
+                    sample(event,-1);
+                    if(!"Stone".equals(current.optString("tool")) || points.length()>=6) { actions.add(current); undone.clear(); }
                     current=null; save();
                 }
                 if(getParent()!=null) getParent().requestDisallowInterceptTouchEvent(false);
                 performClick(); break;
             case MotionEvent.ACTION_CANCEL:
-                current=null;
+                current=null; secondaryId=-1;
                 if(getParent()!=null) getParent().requestDisallowInterceptTouchEvent(false);
                 break;
             default: return false;

@@ -133,7 +133,7 @@ public final class MainActivity extends Activity {
     }
     private void zenGarden() {
         title("Zen Garden");
-        note("Drag to rake, outline a stone, or plant grass. Your garden saves automatically.");
+        note("Drag to rake, outline a stone, or plant grass. Use two fingers to align the rake. Your garden saves automatically.");
         ZenGardenView garden=new ZenGardenView(this);
         Spinner tool=select(content,"Garden tool",new String[]{"Rake","Stone","Grass"},0);
         tool.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {

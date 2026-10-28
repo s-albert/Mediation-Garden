@@ -45,3 +45,5 @@ one log entry per session, and cleanup after stopping.
 - Device checks were not executed: no device is attached and Pixel_9a emulator startup
   fails because hardware acceleration is unavailable in this environment.
 - Garden storage is independent of the existing JSON backup format.
+
+Two-finger rake alignment: debug build, unit tests and lint passed; updated instrumentation APK compiled. Added checks for changing finger angles, non-square canvas coordinates, stable pointer IDs, finger handoff, preserved earlier grooves and one-step undo. Device execution remains unverified because hardware acceleration is unavailable.
