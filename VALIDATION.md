@@ -1,0 +1,36 @@
+# Validation
+
+The Android app and device-test APK compile with Android SDK 36, AGP 8.13.2,
+Gradle 8.13, and JDK 17/21.
+
+The latest automated results are attached to [pull request #1](https://github.com/s-albert/MeditationHub/pull/1).
+CI builds both APKs, runs the timer unit tests and Android lint, then runs
+SmokeInstrumentation on an Android API 35 emulator. The workflow also captures an app screenshot
+and packages a clean Android Studio project.
+
+## Timer tests
+
+The five SessionEngine tests passed locally with zero failures/errors:
+preparation and pause accounting; sequence transitions and exact-boundary signals;
+open-ended stop; stopping during preparation; and missed-tick coalescing.
+
+## Recordings
+
+All five bundled .wav files were checked against the original repository's Git blob hashes.
+They match byte-for-byte.
+
+## Local environment
+
+The local APK uses an isolated temporary debug signing key. An Android Studio build with another
+debug key may require uninstalling the delivered APK first; export app data before changing builds.
+
+The local sandbox prevents lint from writing its reports and prevents the emulator from using
+hardware acceleration. Full lint and device smoke checks therefore run in GitHub CI.
+No changes to Windows virtualization or system settings are needed to build the app.
+
+## Remaining device coverage
+
+Physical-device testing is still appropriate for calls/audio focus, Bluetooth and headphones,
+cloud document providers, and vendor-specific battery restrictions. The device smoke test covers
+navigation, audio decoding, backup validation/idempotence, pause/resume, Activity recreation,
+one log entry per session, and cleanup after stopping.
