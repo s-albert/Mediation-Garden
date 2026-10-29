@@ -11,6 +11,13 @@ import java.util.*;
 public final class ZenGardenView extends View {
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final ArrayList<JSONObject> actions=new ArrayList<>(), undone=new ArrayList<>();
+    private final ArrayList<JSONObject> visible=new ArrayList<>();
+    private final Random grain=new Random(41);
+    private final Random grassRandom=new Random();
+    private final Path tempPath=new Path();
+    private final RectF bounds=new RectF();
+    private final LinearGradient stoneShader=new LinearGradient(0,0,1,1,0xff989d8d,0xff444c44,Shader.TileMode.CLAMP);
+    private final Matrix shaderMatrix=new Matrix();
     private final SharedPreferences prefs;
     private JSONObject current;
     private JSONArray points, directions, breaks;
@@ -18,7 +25,7 @@ public final class ZenGardenView extends View {
     private double direction;
     private boolean lift;
     private String tool="Rake";
-    private int teeth=9, spacing=5, angle=0;
+    private int teeth, spacing, angle;
     private Runnable changed=()->{};
     public ZenGardenView(Context context) {
         super(context); setContentDescription("Zen Garden. Drag to rake, outline a stone, or plant grass.");
@@ -48,8 +55,8 @@ public final class ZenGardenView extends View {
             .putInt("spacing",spacing).putInt("angle",angle).apply();
         invalidate(); changed.run();
     }
-    private Path path(JSONObject action) {
-        Path p=new Path(); JSONArray a=action.optJSONArray("points");
+    private Path path(JSONObject action, Path p) {
+        p.reset(); JSONArray a=action.optJSONArray("points");
         if(a!=null) for(int i=0;i+1<a.length();i+=2) {
             float x=(float)a.optDouble(i), y=(float)a.optDouble(i+1);
             if(i==0) p.moveTo(x,y); else p.lineTo(x,y);
@@ -60,9 +67,9 @@ public final class ZenGardenView extends View {
         super.onDraw(canvas); canvas.drawColor(0xffd9c9a5);
         canvas.save(); canvas.scale(getWidth()/1000f,getHeight()/1000f);
         // A stable grain pattern avoids flicker while drawing.
-        Random grain=new Random(41); paint.setStyle(Paint.Style.FILL); paint.setColor(0x28908364);
+        grain.setSeed(41); paint.setStyle(Paint.Style.FILL); paint.setColor(0x28908364);
         for(int i=0;i<6000;i++) canvas.drawCircle(grain.nextInt(1000),grain.nextInt(1000),.7f,paint);
-        ArrayList<JSONObject> visible=new ArrayList<>(actions); if(current!=null) visible.add(current);
+        visible.clear(); visible.addAll(actions); if(current!=null) visible.add(current);
         // Stones mask the rake: grooves cannot cross their surface.
         for(JSONObject a:visible) if("Rake".equals(a.optString("tool"))) {
             paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(2); paint.setStrokeCap(Paint.Cap.ROUND);
@@ -70,23 +77,25 @@ public final class ZenGardenView extends View {
             if(pts==null) continue;
             for(int t=0;t<a.optInt("teeth",9);t++) {
                 float offset=(t-(a.optInt("teeth",9)-1)/2f)*a.optInt("spacing",5)*2;
-                Path p=new Path();
+                tempPath.reset();
                 for(int i=0;i+1<pts.length();i+=2) {
                     double rad=dirs==null?Math.toRadians(a.optInt("angle")):dirs.optDouble(i/2);
                     float x=(float)pts.optDouble(i)+(float)Math.cos(rad)*offset;
                     float y=(float)pts.optDouble(i+1)+(float)Math.sin(rad)*offset;
-                    if(i==0 || (gaps!=null && gaps.optBoolean(i/2))) p.moveTo(x,y); else p.lineTo(x,y);
+                    if(i==0 || (gaps!=null && gaps.optBoolean(i/2))) tempPath.moveTo(x,y); else tempPath.lineTo(x,y);
                 }
-                paint.setColor(0xffa39374); canvas.drawPath(p,paint);
+                paint.setColor(0xffa39374); canvas.drawPath(tempPath,paint);
                 canvas.save(); canvas.translate(2,2);
-                paint.setColor(0xffeee0bd); canvas.drawPath(p,paint); canvas.restore();
+                paint.setColor(0xffeee0bd); canvas.drawPath(tempPath,paint); canvas.restore();
             }
         }
         for(JSONObject a:visible) if("Stone".equals(a.optString("tool"))) {
-            Path p=path(a); p.close(); RectF bounds=new RectF(); p.computeBounds(bounds,true);
+            Path p=path(a, tempPath); p.close(); p.computeBounds(bounds,true);
             paint.setStyle(Paint.Style.FILL);
-            paint.setShader(new LinearGradient(bounds.left,bounds.top,bounds.right+1,bounds.bottom+1,
-                0xff989d8d,0xff444c44,Shader.TileMode.CLAMP));
+            shaderMatrix.setScale(bounds.width()+1,bounds.height()+1);
+            shaderMatrix.postTranslate(bounds.left,bounds.top);
+            stoneShader.setLocalMatrix(shaderMatrix);
+            paint.setShader(stoneShader);
             canvas.drawPath(p,paint); paint.setShader(null);
             paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(3); paint.setColor(0xff555d50); canvas.drawPath(p,paint);
         }
@@ -94,12 +103,12 @@ public final class ZenGardenView extends View {
             JSONArray pts=a.optJSONArray("points"); if(pts==null || pts.length()<4) continue;
             float x=(float)pts.optDouble(0), y=(float)pts.optDouble(1);
             float radius=Math.max(12,(float)Math.hypot(pts.optDouble(pts.length()-2)-x,pts.optDouble(pts.length()-1)-y));
-            radius=Math.min(radius,150); Random grass=new Random(pts.toString().hashCode());
+            radius=Math.min(radius,150); grassRandom.setSeed(pts.toString().hashCode());
             paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(2);
             for(int i=0;i<100;i++) {
-                float gx=x+(grass.nextFloat()-.5f)*radius*2, gy=y+(grass.nextFloat()-.5f)*radius;
+                float gx=x+(grassRandom.nextFloat()-.5f)*radius*2, gy=y+(grassRandom.nextFloat()-.5f)*radius;
                 paint.setColor(i%2==0?0xff526a3d:0xff819553);
-                canvas.drawLine(gx,gy,gx+(grass.nextFloat()-.5f)*20,gy-10-grass.nextFloat()*35,paint);
+                canvas.drawLine(gx,gy,gx+(grassRandom.nextFloat()-.5f)*20,gy-10-grassRandom.nextFloat()*35,paint);
             }
         }
         canvas.restore();

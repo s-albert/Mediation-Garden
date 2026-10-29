@@ -20,7 +20,7 @@ public final class MeditationService extends Service implements SensorEventListe
     private static final int NOTIFICATION=1;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ArrayDeque<Integer> bells = new ArrayDeque<>();
-    private List<Profile> profiles = new ArrayList<>();
+    private final List<Profile> profiles = new ArrayList<>();
     private SessionEngine engine;
     private Store store;
     private PowerManager.WakeLock wakeLock;

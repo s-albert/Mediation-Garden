@@ -10,11 +10,19 @@ android {
         versionName '1.0.0'
         testInstrumentationRunner 'at.koan.meditationhub.SmokeInstrumentation'
     }
-    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    tasks.withType(JavaCompile).configureEach {
+        options.compilerArgs << "-Xlint:all"
+    }
     // Reuse the original recordings. Packaged project archives put these in src/main/assets.
     if (!file('src/main/assets/Bell.wav').exists() && file('../../WindowsPhoneApplication/Sounds').exists()) {
         sourceSets.main.assets.srcDir '../../WindowsPhoneApplication/Sounds'
     }
     lint { abortOnError true }
 }
-dependencies { testImplementation 'junit:junit:4.13.2' }
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+}

@@ -1,10 +1,8 @@
 package at.koan.meditationhub;
-
 import android.Manifest;
 import android.app.*;
 import android.content.*;
 import android.content.pm.PackageManager;
-import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.media.MediaPlayer;
@@ -59,8 +57,10 @@ public final class MainActivity extends Activity {
         if(state!=null) {
             page=state.getString("page","Timer"); exportChant=state.getString("exportChant","");
             pendingStart=state.getString("pendingStart");
-            try { if(state.containsKey("editing")) editing=Profile.from(new JSONObject(state.getString("editing"))); }
-            catch(JSONException ignored) { editing=null; }
+            try {
+                String editJson=state.getString("editing");
+                if(editJson!=null) editing=Profile.from(new JSONObject(editJson));
+            } catch(JSONException ignored) { editing=null; }
         }
         show(page);
     }
@@ -95,6 +95,7 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);
         params.setMargins(0,dp(8),0,dp(8)); content.addView(box,params); return box;
     }
+    @SuppressWarnings("deprecation")
     private void show(String name) {
         page=name; timer=null; status=null;
         root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setBackgroundColor(BG);
@@ -111,7 +112,7 @@ public final class MainActivity extends Activity {
         TextView brand=text("  MeditationHub",20,ACCENT); brand.setPadding(dp(12),dp(14),dp(12),dp(10)); root.addView(brand);
         HorizontalScrollView navScroll=new HorizontalScrollView(this); navScroll.setHorizontalScrollBarEnabled(false);
         LinearLayout nav=new LinearLayout(this);
-        for(String tab:new String[]{"Timer","Profiles","Chants","Zen Garden","Logbook","Backup"}) {
+        for(String tab:new String[]{"Timer","Profiles","Chants","Logbook","Zen Garden","Backup"}) {
             Button b=button(tab,()->show(tab)); if(tab.equals(name)) b.setTextColor(ACCENT); nav.addView(b);
         }
         navScroll.addView(nav); root.addView(navScroll);
@@ -168,8 +169,8 @@ public final class MainActivity extends Activity {
         content.addView(garden,new LinearLayout.LayoutParams(-1,dp(480)));
     }
     private void timer() {
-        title("A little space to be.");
-        note("Choose your practice. Let the bells hold the time.");
+        //title("A little space to be.");
+        //note("Choose your practice. Let the bells hold the time.");
         LinearLayout box=card();
         status=text("Ready when you are",16,MUTED); box.addView(status);
         timer=text("00:00:00",46,INK); timer.setTypeface(Typeface.MONOSPACE); timer.setGravity(Gravity.CENTER);
@@ -183,18 +184,22 @@ public final class MainActivity extends Activity {
         box.addView(controls);
         List<Profile> list=store.profiles();
         if(list.isEmpty()) note("Create your first profile in Profiles.");
-        for(Profile p:list) command(p.name+"  ·  "+description(p),()->start(Arrays.asList(p)));
-        command("Build a sequence",this::sequence);
+        for(Profile p:list) command(p.name+"  ·  "+description(p),()->start(Collections.singletonList(p)));
+        command("Build / start a sequence",this::sequence);
         LinearLayout bells=card(); bells.addView(text("Sound instruments",18,INK));
-        for(int i=0;i<Profile.SOUNDS.length;i++) {
+        if(Profile.SOUNDS.length>0) bells.addView(button(Profile.SOUNDS[0],()->triggerSound(0)));
+        LinearLayout row=null;
+        for(int i=1;i<Profile.SOUNDS.length;i++) {
+            if((i-1)%2==0) { row=new LinearLayout(this); bells.addView(row); }
             final int sound=i;
-            bells.addView(button(Profile.SOUNDS[i],()-> {
-                MeditationService s=MeditationService.current;
-                if(s!=null && s.active()) startService(new Intent(this,MeditationService.class).setAction(MeditationService.BELL).putExtra("sound",sound));
-                else preview(sound);
-            }));
+            row.addView(button(Profile.SOUNDS[sound],()->triggerSound(sound)),new LinearLayout.LayoutParams(0,-2,1));
         }
         note("Sessions keep running when the screen locks. Pause or end them from the ongoing notification.");
+    }
+    private void triggerSound(int sound) {
+        MeditationService s=MeditationService.current;
+        if(s!=null && s.active()) startService(new Intent(this,MeditationService.class).setAction(MeditationService.BELL).putExtra("sound",sound));
+        else preview(sound);
     }
     private String description(Profile p) {
         if(p.mode==1) return "Open end";
@@ -207,7 +212,7 @@ public final class MainActivity extends Activity {
         command("New profile",()->editProfile(new Profile(),true));
         for(Profile p:store.profiles()) {
             LinearLayout b=card(); b.addView(text(p.name,21,INK)); b.addView(text(description(p)+" · "+p.delaySeconds+" sec preparation",15,MUTED));
-            b.addView(button("Start",()->start(Arrays.asList(p))));
+            b.addView(button("Start",()->start(Collections.singletonList(p))));
             b.addView(button("Edit",()->editProfile(p.copy(),false)));
             b.addView(button("Delete",()->new AlertDialog.Builder(this).setTitle("Delete "+p.name+"?")
                 .setMessage("Recorded meditations will stay in the logbook.").setNegativeButton("Cancel",null)
@@ -288,22 +293,29 @@ public final class MainActivity extends Activity {
         List<Profile> available=new ArrayList<>();
         for(Profile p:store.profiles()) if(p.mode==0) available.add(p);
         if(available.isEmpty()) { message("Create a duration profile","Sequences combine saved duration profiles in the order you choose."); return; }
-        LinearLayout b=form(); List<Profile> chosen=new ArrayList<>();
+        LinearLayout b=form(); List<Profile> chosen=new ArrayList<>(store.sequence());
         Spinner picker=new Spinner(this); picker.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,available)); b.addView(picker);
         TextView steps=text("No steps yet",16,INK); b.addView(steps);
         Runnable redraw=()-> {
             StringBuilder t=new StringBuilder(); for(int i=0;i<chosen.size();i++) t.append(i+1).append(". ").append(chosen.get(i).name).append("\n");
             steps.setText(t.length()==0?"No steps yet":t.toString());
         };
+        redraw.run();
         b.addView(button("Add step",()-> {
             if(chosen.size()>=20) { toast("A sequence can contain up to 20 steps."); return; }
-            chosen.add(available.get(picker.getSelectedItemPosition()).copy()); redraw.run();
+            chosen.add(available.get(picker.getSelectedItemPosition()).copy());
+            store.saveSequence(chosen); redraw.run();
         }));
-        b.addView(button("Remove last step",()-> { if(!chosen.isEmpty()) chosen.remove(chosen.size()-1); redraw.run(); }));
+        b.addView(button("Remove last step",()-> {
+            if(!chosen.isEmpty()) { chosen.remove(chosen.size()-1); store.saveSequence(chosen); redraw.run(); }
+        }));
+        b.addView(button("Clear sequence",()-> {
+            if(!chosen.isEmpty()) { chosen.clear(); store.saveSequence(chosen); redraw.run(); }
+        }));
         AlertDialog d=new AlertDialog.Builder(this).setTitle("Sequence").setView(scroll(b)).setNegativeButton("Cancel",null).setPositiveButton("Start",null).create();
         d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w-> {
             if(chosen.isEmpty()) { toast("Add a step first."); return; }
-            start(chosen); d.dismiss();
+            store.saveSequence(chosen); start(chosen); d.dismiss();
         })); d.show();
     }
     private void start(List<Profile> profiles) {
@@ -391,7 +403,7 @@ public final class MainActivity extends Activity {
         for(int i=0;i<a.length();i++) {
             JSONObject e=a.getJSONObject(i); long duration=e.getLong("duration"); total+=duration;
             LocalDate day=Instant.ofEpochMilli(e.getLong("start")).atZone(ZoneId.systemDefault()).toLocalDate();
-            practiced.add(day); daily.put(day,daily.getOrDefault(day,0L)+duration);
+            practiced.add(day); Long prev=daily.get(day); daily.put(day,(prev!=null?prev:0L)+duration);
             if(day.equals(date)) today+=duration;
             if(!day.isBefore(date.minusDays(6)) && !day.isAfter(date)) week+=duration;
         }
@@ -399,9 +411,9 @@ public final class MainActivity extends Activity {
         while(practiced.contains(cursor)) { streak++; cursor=cursor.minusDays(1); }
         LinearLayout stats=card(); stats.addView(text("Today  "+today/60000+" min     Last 7 days  "+week/60000+" min",17,INK));
         stats.addView(text(a.length()+" sessions · "+total/60000+" total min · "+streak+" day streak",15,MUTED));
-        long maximum=60000; for(int i=0;i<7;i++) maximum=Math.max(maximum,daily.getOrDefault(date.minusDays(i),0L));
+        long maximum=60000; for(int i=0;i<7;i++) { Long val=daily.get(date.minusDays(i)); if(val!=null) maximum=Math.max(maximum,val); }
         for(int i=6;i>=0;i--) {
-            LocalDate day=date.minusDays(i); long amount=daily.getOrDefault(day,0L);
+            LocalDate day=date.minusDays(i); Long val=daily.get(day); long amount=val!=null?val:0L;
             LinearLayout row=new LinearLayout(this); TextView label=text(day.getDayOfWeek().toString().substring(0,3),12,MUTED);
             row.addView(label,new LinearLayout.LayoutParams(dp(42),dp(28)));
             LinearLayout track=new LinearLayout(this); View bar=new View(this); bar.setBackground(panel(ACCENT));
@@ -514,10 +526,10 @@ public final class MainActivity extends Activity {
             if(in==null) throw new IOException("Cannot read file");
             byte[] buffer=new byte[8192]; int n;
             while((n=in.read(buffer))!=-1) { if(out.size()+n>limit) throw new IOException("File is too large"); out.write(buffer,0,n); }
-            return out.toString(StandardCharsets.UTF_8.name()).replaceFirst("^\\uFEFF","");
+            return out.toString("UTF-8").replaceFirst("^\\uFEFF","");
         }
     }
     private String safeName(String name) { return name.replaceAll("[^a-zA-Z0-9 _-]","_"); }
     private void message(String title,String detail) { new AlertDialog.Builder(this).setTitle(title).setMessage(detail).setPositiveButton("OK",null).show(); }
-    private void toast(String value) { Toast.makeText(this,value==null?"Action failed":value,Toast.LENGTH_LONG).show(); }
+    private void toast(String value) { Toast.makeText(this,Objects.requireNonNullElse(value,"Action failed"),Toast.LENGTH_LONG).show(); }
 }

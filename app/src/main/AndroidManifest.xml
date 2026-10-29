@@ -6,7 +6,10 @@
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
     <application android:label="MeditationHub" android:icon="@drawable/ic_meditation"
-        android:theme="@style/AppTheme" android:allowBackup="false" android:supportsRtl="true">
+        android:theme="@style/AppTheme" android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:supportsRtl="true">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

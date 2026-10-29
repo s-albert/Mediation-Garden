@@ -27,6 +27,17 @@ public final class Store {
         JSONArray a = new JSONArray(); for(Profile p:list) a.put(p.json());
         save("profiles",a);
     }
+    public List<Profile> sequence() {
+        List<Profile> list = new ArrayList<>();
+        JSONArray a = array("sequence");
+        try { for(int i=0;i<a.length();i++) list.add(Profile.from(a.getJSONObject(i))); }
+        catch(JSONException ignored) {}
+        return list;
+    }
+    public void saveSequence(List<Profile> list) {
+        JSONArray a = new JSONArray(); for(Profile p:list) a.put(p.json());
+        save("sequence",a);
+    }
     public JSONArray logs() { return array("logs"); }
     public JSONArray chants() { return array("chants"); }
     public void saveChants(JSONArray a) { save("chants",a); }
@@ -91,7 +102,7 @@ public final class Store {
     public void checkpoint(String name,long start,long duration) {
         prefs.edit().putString("pendingName",name).putLong("pendingStart",start).putLong("pendingDuration",duration).apply();
     }
-    public void clearCheckpoint() { prefs.edit().remove("pendingName").remove("pendingStart").remove("pendingDuration").commit(); }
+    public void clearCheckpoint() { prefs.edit().remove("pendingName").remove("pendingStart").remove("pendingDuration").apply(); }
     public void recover() {
         if(prefs.contains("pendingName")) {
             finishSession(prefs.getString("pendingName","Interrupted session"),prefs.getLong("pendingStart",0),prefs.getLong("pendingDuration",0),false);

@@ -15,7 +15,7 @@ public class SessionEngineTest {
         SessionEngine e = engine(new SessionEngine.Step(60000, 10000, 20000)); e.start();
         now = 5000; e.pause(); now = 90000; e.resume();
         assertEquals(5000, e.delayRemaining());
-        now = 95000; e.tick(); assertEquals(Arrays.asList("start0"), events);
+        now = 95000; e.tick(); assertEquals(Collections.singletonList("start0"), events);
         now = 115000; e.tick(); assertEquals(20000, e.elapsed());
         e.pause(); now = 215000; e.resume(); assertEquals(20000, e.elapsed());
         now = 255000; e.tick();

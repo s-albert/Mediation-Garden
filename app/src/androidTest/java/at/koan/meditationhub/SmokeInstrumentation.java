@@ -116,8 +116,8 @@ public final class SmokeInstrumentation extends Instrumentation {
             android.content.SharedPreferences.Editor editor=prefs.edit().clear();
             for(Map.Entry<String,?> entry:before.entrySet()) {
                 Object value=entry.getValue();
-                if(value instanceof String) editor.putString(entry.getKey(),(String)value);
-                else if(value instanceof Integer) editor.putInt(entry.getKey(),(Integer)value);
+                if(value instanceof String str) editor.putString(entry.getKey(),str);
+                else if(value instanceof Integer val) editor.putInt(entry.getKey(),val);
             }
             editor.commit();
         }
@@ -137,7 +137,7 @@ public final class SmokeInstrumentation extends Instrumentation {
     }
     private static void require(boolean condition,String message) { if(!condition) throw new AssertionError(message); }
     private View find(View view,String text) {
-        if(view instanceof Button && ((Button)view).getText().toString().equals(text)) return view;
+        if(view instanceof Button b && b.getText().toString().equals(text)) return view;
         if(view instanceof ViewGroup) for(int i=0;i<((ViewGroup)view).getChildCount();i++) {
             View child=find(((ViewGroup)view).getChildAt(i),text); if(child!=null) return child;
         }
