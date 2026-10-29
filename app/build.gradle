@@ -1,0 +1,20 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'at.koan.meditationhub'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'at.koan.meditationhub'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '1.0.0'
+        testInstrumentationRunner 'at.koan.meditationhub.SmokeInstrumentation'
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    // Reuse the original recordings. Packaged project archives put these in src/main/assets.
+    if (!file('src/main/assets/Bell.wav').exists() && file('../../WindowsPhoneApplication/Sounds').exists()) {
+        sourceSets.main.assets.srcDir '../../WindowsPhoneApplication/Sounds'
+    }
+    lint { abortOnError true }
+}
+dependencies { testImplementation 'junit:junit:4.13.2' }
