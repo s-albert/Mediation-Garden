@@ -32,9 +32,9 @@ class Store(c: Context) {
     fun profiles(): MutableList<Profile> {
         if (!prefs.contains("profiles")) {
             val p = Profile()
-            p.name = "30 minute meditation"
+            p.name = "Short meditation"
             val q = Profile()
-            q.name = "Open end"
+            q.name = "Free meditation"
             q.mode = 1
             saveProfiles(Arrays.asList<Profile>(p, q))
         }

@@ -35,6 +35,7 @@ import android.widget.DatePicker
 import android.widget.EditText
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
@@ -62,6 +63,7 @@ class MainActivity : Activity() {
     private lateinit var content: LinearLayout
     private var timer: TextView? = null
     private var status: TextView? = null
+    private var progressBar: ProgressBar? = null
     private var pause: Button? = null
     private var stop: Button? = null
     private var page: String? = "Timer"
@@ -76,7 +78,36 @@ class MainActivity : Activity() {
             if (timer != null) {
                 val s = MeditationService.current
                 timer!!.setText(if (s == null) "00:00:00" else MeditationService.format(s.displayedTime()))
-                status!!.setText(if (s == null) "Ready when you are" else s.status())
+                if (progressBar != null) {
+                    if (s == null || !s.active()) {
+                        progressBar!!.isIndeterminate = false
+                        progressBar!!.progress = 0
+                    } else if (s.delayRemaining() > 0) {
+                        progressBar!!.isIndeterminate = true
+                    } else {
+                        val p = s.profile()
+                        if (p != null && p.mode == 0 && p.minutes > 0) {
+                            progressBar!!.isIndeterminate = false
+                            val total = p.minutes * 60000L
+                            val el = s.elapsed()
+                            val prog = ((el.toDouble() / total.toDouble()) * 1000).toInt()
+                            progressBar!!.progress = Math.max(0, Math.min(1000, prog))
+                        } else if (p != null && p.mode == 2) {
+                            progressBar!!.isIndeterminate = false
+                            val el = s.elapsed()
+                            val rem = s.displayedTime()
+                            val total = el + rem
+                            if (total > 0) {
+                                val prog = ((el.toDouble() / total.toDouble()) * 1000).toInt()
+                                progressBar!!.progress = Math.max(0, Math.min(1000, prog))
+                            } else {
+                                progressBar!!.progress = 0
+                            }
+                        } else {
+                            progressBar!!.isIndeterminate = true
+                        }
+                    }
+                }
                 pause!!.setEnabled(s != null && s.active())
                 stop!!.setEnabled(s != null && s.active())
                 pause!!.setText(if (s != null && s.state() == SessionEngine.State.PAUSED) "Resume" else "Pause")
@@ -344,8 +375,12 @@ class MainActivity : Activity() {
         //title("A little space to be.")
         //note("Choose your practice. Let the bells hold the time.")
         val box = card()
-        status = text("Ready when you are", 16, MUTED)
-        box.addView(status)
+        progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+        progressBar!!.max = 1000
+        progressBar!!.progress = 0
+        val pParams = LinearLayout.LayoutParams(-1, dp(6))
+        pParams.setMargins(0, dp(4), 0, dp(12))
+        box.addView(progressBar, pParams)
         timer = text("00:00:00", 46, INK)
         timer!!.setTypeface(Typeface.MONOSPACE)
         timer!!.setGravity(Gravity.CENTER)
@@ -384,7 +419,7 @@ class MainActivity : Activity() {
                 Profile.SOUNDS[0],
                 Runnable { triggerSound(0) })
             val firstParams = LinearLayout.LayoutParams(-1, -2)
-            firstParams.setMargins(0, dp(4), 0, dp(4))
+            firstParams.setMargins(0, dp(6), 0, dp(6))
             bells.addView(firstBtn, firstParams)
         }
         var row: LinearLayout? = null
@@ -393,7 +428,7 @@ class MainActivity : Activity() {
                 row = LinearLayout(this)
                 row.orientation = LinearLayout.HORIZONTAL
                 val rowParams = LinearLayout.LayoutParams(-1, -2)
-                rowParams.setMargins(0, dp(2), 0, dp(2))
+                rowParams.setMargins(0, dp(6), 0, dp(6))
                 bells.addView(row, rowParams)
             }
             val sound = i

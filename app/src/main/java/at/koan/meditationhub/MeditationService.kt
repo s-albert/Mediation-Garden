@@ -242,6 +242,10 @@ class MeditationService : Service(), SensorEventListener {
         return if (engine == null) 0 else engine!!.elapsed()
     }
 
+    fun delayRemaining(): Long {
+        return if (engine == null) 0 else engine!!.delayRemaining()
+    }
+
     fun displayedTime(): Long {
         if (engine == null) return 0
         if (engine!!.delayRemaining() > 0) return engine!!.delayRemaining()
