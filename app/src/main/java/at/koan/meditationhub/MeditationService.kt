@@ -451,12 +451,12 @@ class MeditationService : Service(), SensorEventListener {
         private const val NOTIFICATION = 1
         fun format(millis: Long): String {
             val seconds = max(0, millis) / 1000
+            val totalMinutes = seconds / 60
             return String.format(
                 Locale.getDefault(),
-                "%02d:%02d:%02d",
-                seconds / 3600,
-                (seconds / 60) % 60,
-                seconds % 60
+                "%02d:%02d",
+                totalMinutes / 60,
+                totalMinutes % 60
             )
         }
     }

@@ -77,7 +77,8 @@ class MainActivity : Activity() {
         override fun run() {
             if (timer != null) {
                 val s = MeditationService.current
-                timer!!.setText(if (s == null) "00:00:00" else MeditationService.format(s.displayedTime()))
+                timer!!.setText(if (s == null) "00:00" else MeditationService.format(s.displayedTime()))
+                status!!.setText(if (s == null) "Inactive" else s.status())
                 if (progressBar != null) {
                     if (s == null || !s.active()) {
                         progressBar!!.isIndeterminate = false
@@ -325,10 +326,16 @@ class MainActivity : Activity() {
         })
         val tools = LinearLayout(this)
         val undo = button("Undo", Runnable { garden.undo() })
+        val undoParams = LinearLayout.LayoutParams(0, -2, 1f)
+        undoParams.setMargins(0, 0, dp(4), 0)
+        tools.addView(undo, undoParams)
+
         val redo = button("Redo", Runnable { garden.redo() })
-        tools.addView(undo, LinearLayout.LayoutParams(0, -2, 1f))
-        tools.addView(redo, LinearLayout.LayoutParams(0, -2, 1f))
-        tools.addView(button("New", Runnable {
+        val redoParams = LinearLayout.LayoutParams(0, -2, 1f)
+        redoParams.setMargins(dp(4), 0, dp(4), 0)
+        tools.addView(redo, redoParams)
+
+        val newBtn = button("New", Runnable {
             AlertDialog.Builder(this).setTitle("Start a new garden?")
                 .setMessage("This clears the sand, stones and grass.")
                 .setNegativeButton("Cancel", null)
@@ -336,7 +343,10 @@ class MainActivity : Activity() {
                     "Clear",
                     DialogInterface.OnClickListener { d: DialogInterface?, w: Int -> garden.clear() })
                 .show()
-        }), LinearLayout.LayoutParams(0, -2, 1f))
+        })
+        val newParams = LinearLayout.LayoutParams(0, -2, 1f)
+        newParams.setMargins(dp(4), 0, 0, 0)
+        tools.addView(newBtn, newParams)
         garden.setOnChanged(Runnable {
             undo.setEnabled(garden.canUndo())
             redo.setEnabled(garden.canRedo())
@@ -375,13 +385,15 @@ class MainActivity : Activity() {
         //title("A little space to be.")
         //note("Choose your practice. Let the bells hold the time.")
         val box = card()
+        status = text("Inactive", 15, MUTED)
+        box.addView(status)
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
         progressBar!!.max = 1000
         progressBar!!.progress = 0
         val pParams = LinearLayout.LayoutParams(-1, dp(6))
         pParams.setMargins(0, dp(4), 0, dp(12))
         box.addView(progressBar, pParams)
-        timer = text("00:00:00", 46, INK)
+        timer = text("00:00", 46, INK)
         timer!!.setTypeface(Typeface.MONOSPACE)
         timer!!.setGravity(Gravity.CENTER)
         box.addView(timer)
@@ -467,16 +479,24 @@ class MainActivity : Activity() {
     }
 
     private fun profiles() {
-        title("Your practices")
-        note("Save a rhythm for each kind of day.")
+        title("Customize your procedure")
+        note("Create a profile of each kind of your meditation")
         command("New profile", Runnable { editProfile(Profile(), true) })
         for (p in store.profiles()) {
             val b = card()
             b.addView(text(p.name, 21, INK))
             b.addView(text(description(p) + " · " + p.delaySeconds + " sec preparation", 15, MUTED))
-            b.addView(button("Start", Runnable { start(mutableListOf<Profile>(p)) }))
-            b.addView(button("Edit", Runnable { editProfile(p.copy(), false) }))
-            b.addView(button("Delete", Runnable {
+            val startBtn = button("Start", Runnable { start(mutableListOf<Profile>(p)) })
+            val startParams = LinearLayout.LayoutParams(-1, -2)
+            startParams.setMargins(0, dp(6), 0, dp(6))
+            b.addView(startBtn, startParams)
+
+            val editBtn = button("Edit", Runnable { editProfile(p.copy(), false) })
+            val editParams = LinearLayout.LayoutParams(-1, -2)
+            editParams.setMargins(0, dp(6), 0, dp(6))
+            b.addView(editBtn, editParams)
+
+            val deleteBtn = button("Delete", Runnable {
                 AlertDialog.Builder(this).setTitle("Delete " + p.name + "?")
                     .setMessage("Recorded meditations will stay in the logbook.")
                     .setNegativeButton("Cancel", null)
@@ -488,7 +508,10 @@ class MainActivity : Activity() {
                             store.saveProfiles(all)
                             show("Profiles")
                         }).show()
-            }))
+            })
+            val deleteParams = LinearLayout.LayoutParams(-1, -2)
+            deleteParams.setMargins(0, dp(6), 0, dp(6))
+            b.addView(deleteBtn, deleteParams)
         }
     }
 
@@ -791,7 +814,7 @@ class MainActivity : Activity() {
     @kotlin.Throws(JSONException::class)
     private fun chants() {
         title("Words for your practice")
-        note("Keep chants here, or import a UTF-8 text file.")
+        note("Write chants or import (UTF-8) text files")
         command("New chant", Runnable { editChant(null) })
         command("Import text file", Runnable { openDocument(CHANT_IMPORT, "text/*") })
         val all = store.chants()
@@ -991,7 +1014,7 @@ class MainActivity : Activity() {
                 )
             )
             if (!e.optString("notes").isEmpty()) b.addView(text(e.optString("notes"), 16, INK))
-            b.addView(button("Notes", Runnable {
+            val notesBtn = button("Notes", Runnable {
                 val form = form()
                 val notes = field(
                     form,
@@ -1014,8 +1037,12 @@ class MainActivity : Activity() {
                                 toast(ex.message)
                             }
                         }).show()
-            }))
-            b.addView(button("Delete", Runnable {
+            })
+            val notesParams = LinearLayout.LayoutParams(-1, -2)
+            notesParams.setMargins(0, dp(6), 0, dp(6))
+            b.addView(notesBtn, notesParams)
+
+            val deleteBtn = button("Delete", Runnable {
                 AlertDialog.Builder(this).setTitle("Delete this log entry?")
                     .setNegativeButton("Cancel", null)
                     .setPositiveButton(
@@ -1024,7 +1051,10 @@ class MainActivity : Activity() {
                             remove("log", e.optString("id"))
                             show("Logbook")
                         }).show()
-            }))
+            })
+            val deleteParams = LinearLayout.LayoutParams(-1, -2)
+            deleteParams.setMargins(0, dp(6), 0, dp(6))
+            b.addView(deleteBtn, deleteParams)
         }
     }
 
@@ -1096,7 +1126,7 @@ class MainActivity : Activity() {
 
     private fun backup() {
         title("Keep your practice close.")
-        note("Export profiles, chants, and your logbook as one JSON file. Restore merges new entries by ID and keeps existing entries.")
+        note("Export profiles, chants and your logbook as one JSON backup file. Restore merges adds the backup but keeps existing entries.")
         command(
             "Export backup",
             Runnable {
@@ -1115,10 +1145,10 @@ class MainActivity : Activity() {
             openDocument(IMPORT, "*/*")
         })
         note("The system file picker can save to OneDrive, Google Drive, or another installed document provider. Background audio files must be selected again on a new device.")
-        command("About this Android port", Runnable {
+        command("About Meditation Hub", Runnable {
             message(
-                "MeditationHub",
-                "Native Android port of s-albert/MeditationHub. Original bell recordings are reused.\n\nIncludes duration, open end, until-time and profile sequences; preparation and interval signals; background audio; profiles; chants; logbook and statistics.\n\nDirect Microsoft Live/OneDrive login, Windows live tiles, random intervals, and legacy Windows Phone backup import are not included. Android JSON backups and the system file picker are supported.\n\nUntil-time targets are fixed when you start; a time that has already passed is scheduled for tomorrow. Sequences use duration profiles only."
+                "Meditation Hub",
+                "Version 1.0.0"
             )
         })
     }
