@@ -1,4 +1,5 @@
-plugins { id 'com.android.application' }
+plugins { id 'com.android.application'
+}
 android {
     namespace 'at.koan.meditationhub'
     compileSdk 36
@@ -10,12 +11,10 @@ android {
         versionName '1.0.0'
         testInstrumentationRunner 'at.koan.meditationhub.SmokeInstrumentation'
     }
+    // Built-in Kotlin uses the same JVM target as these Java compatibility settings.
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
-    }
-    tasks.withType(JavaCompile).configureEach {
-        options.compilerArgs << "-Xlint:all"
     }
     // Reuse the original recordings. Packaged project archives put these in src/main/assets.
     if (!file('src/main/assets/Bell.wav').exists() && file('../../WindowsPhoneApplication/Sounds').exists()) {

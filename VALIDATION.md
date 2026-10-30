@@ -1,5 +1,19 @@
 # Validation
 
+## Kotlin migration — 2026-10-30
+
+- Converted all six production classes and both test classes to Kotlin; no Java source files remain.
+- Enabled AGP 9.4.1 built-in Kotlin; removed the separate Kotlin Android plugin and legacy opt-outs.
+- Toolchain: Gradle 9.8.2, JetBrains JDK 21, Android SDK 36; JVM bytecode target remains 17.
+- Passed: `assembleDebug`, `testDebugUnitTest`, `lintDebug`, `assembleDebugAndroidTest`.
+- All five timer tests passed, with zero failures, errors, or skipped tests.
+- Lint: zero errors, five warnings, seven hints. Existing Gradle option deprecation warnings remain.
+- Both the app and instrumentation APK were built. Device smoke execution was not verified: the
+  sandbox denied launching the installed `adb.exe`.
+- Application ID, preference keys, backup schema, resources, and original audio assets are unchanged.
+
+## Earlier Java build validation
+
 The Android app and device-test APK compile with Android SDK 36, AGP 8.13.2,
 Gradle 8.13, and JDK 17/21.
 

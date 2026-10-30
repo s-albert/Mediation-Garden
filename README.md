@@ -1,20 +1,20 @@
 # MeditationHub for Android
 
-Native Java Android port of [s-albert/MeditationHub](https://github.com/s-albert/MeditationHub).
-Open this **android** folder in Android Studio.
+Native Kotlin Android port of [s-albert/MeditationHub](https://github.com/s-albert/MeditationHub).
+Open this project folder in Android Studio.
 
 ## Run in Android Studio
 
 1. Open the project folder containing settings.gradle.
-2. Select JDK 17 or 21 for Gradle in Settings > Build, Execution, Deployment > Build Tools > Gradle.
+2. Use JDK 21 for Gradle. The checked-in daemon toolchain requests JetBrains JDK 21.
 3. Let Gradle sync and install Android SDK Platform 36 if prompted.
 4. Choose an Android 8.0+ emulator or device, then Run **app**.
 
-The project includes the Gradle 8.13 wrapper and uses Android Gradle Plugin 8.13.2.
-Android Studio Otter 2025.2.1 or a newer version supporting AGP 8.13 is suitable.
-No Windows Phone SDK, Visual Studio, Kotlin plugin, or account is required.
+The project includes the Gradle 9.8.2 wrapper and uses Android Gradle Plugin 9.4.1.
+Use an Android Studio version supporting AGP 9.4.
+Kotlin compilation and its standard library are supplied by AGP's built-in Kotlin support; do not apply the separate `org.jetbrains.kotlin.android` plugin. No Windows Phone SDK, Visual Studio, or account is required.
 
-Build from a terminal with JAVA_HOME pointing at JDK 17 or 21 and ANDROID_HOME at the Android SDK:
+Build from a terminal with JAVA_HOME pointing at JDK 21 and ANDROID_HOME at the Android SDK:
 
 ```text
 gradlew.bat assembleDebug testDebugUnitTest lintDebug
@@ -22,6 +22,11 @@ gradlew.bat assembleDebug testDebugUnitTest lintDebug
 
 On macOS/Linux use ./gradlew. The debug APK is app/build/outputs/apk/debug/app-debug.apk.
 The first build requires an internet connection to obtain Gradle and Android build dependencies.
+
+All production code, timer unit tests, and device smoke tests are Kotlin (.kt). Sources remain
+in the standard app/src/main/java, app/src/test/java, and app/src/androidTest/java directories,
+which support Kotlin. Gradle build scripts remain Groovy. The migration preserves the application
+ID, saved preferences, JSON backup format, audio assets, and native Android Views UI.
 
 ## Included
 
