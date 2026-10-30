@@ -36,6 +36,7 @@ class SmokeInstrumentation : Instrumentation() {
             val launch = Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             val activity = startActivitySync(launch)
             waitForIdleSync()
+            assertVisibleContent()
             for (tab in arrayOf<String>(
                 "Profiles",
                 "Chants",
@@ -155,13 +156,44 @@ class SmokeInstrumentation : Instrumentation() {
             store.saveLogs(keep)
             result.putString(
                 "stream",
-                "PASS: navigation, five original audio files, atomic backup validation, pause/resume, Activity recreation, single logging, service cleanup\n"
+                "PASS: visible screen, navigation, five original audio files, atomic backup validation, pause/resume, Activity recreation, single logging, service cleanup\n"
             )
             finish(Activity.RESULT_OK, result)
         } catch (error: Throwable) {
             result.putString("stream", "FAIL: " + Log.getStackTraceString(error))
             finish(Activity.RESULT_CANCELED, result)
         }
+    }
+
+    /** Check the displayed surface too: a populated view tree can still render black. */
+    private fun assertVisibleContent() {
+        repeat(20) {
+            val screenshot = uiAutomation.takeScreenshot()
+            if (screenshot != null) {
+                try {
+                    val colors = HashSet<Int>()
+                    // Exclude the status/navigation bars and sample the app's central area.
+                    for (y in 2..17) for (x in 2..17) {
+                        colors.add(screenshot.getPixel(
+                            screenshot.width * x / 20, screenshot.height * y / 20
+                        ) and 0x00ffffff)
+                    }
+                    // The light system splash can also contain many colors. Require the
+                    // app's dark, non-black background before accepting the frame.
+                    val hasAppBackground = colors.any { color ->
+                        val red = (color shr 16) and 255
+                        val green = (color shr 8) and 255
+                        val blue = color and 255
+                        red in 10..80 && green in 10..80 && blue in 10..80
+                    }
+                    if (colors.size > 8 && hasAppBackground) return
+                } finally {
+                    screenshot.recycle()
+                }
+            }
+            SystemClock.sleep(250)
+        }
+        throw AssertionError("The app surface is blank despite its view hierarchy; check emulator graphics.")
     }
 
     private fun checkGarden(c: Context) {

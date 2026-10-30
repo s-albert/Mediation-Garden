@@ -94,7 +94,7 @@ class MainActivity : Activity() {
 
     public override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        android.util.Log.d("MeditationHub", "onCreate called")
+        android.util.Log.d("Meditation Hub", "onCreate called")
         store = Store(this)
         if (MeditationService.current == null) store.recover()
         if (state != null) {
@@ -177,7 +177,10 @@ class MainActivity : Activity() {
     }
 
     private fun command(value: String?, action: Runnable) {
-        content.addView(button(value, action))
+        val b = button(value, action)
+        val params = LinearLayout.LayoutParams(-1, -2)
+        params.setMargins(0, dp(6), 0, dp(6))
+        content.addView(b, params)
     }
 
     private fun card(): LinearLayout {
@@ -338,8 +341,8 @@ class MainActivity : Activity() {
     }
 
     private fun timer() {
-        title("A little space to be.")
-        note("Choose your practice. Let the bells hold the time.")
+        //title("A little space to be.")
+        //note("Choose your practice. Let the bells hold the time.")
         val box = card()
         status = text("Ready when you are", 16, MUTED)
         box.addView(status)
@@ -360,8 +363,13 @@ class MainActivity : Activity() {
                         )
                     }).show()
         })
-        controls.addView(pause, LinearLayout.LayoutParams(0, -2, 1f))
-        controls.addView(stop, LinearLayout.LayoutParams(0, -2, 1f))
+        val pauseParams = LinearLayout.LayoutParams(0, -2, 1f)
+        pauseParams.setMargins(0, 0, dp(4), 0)
+        controls.addView(pause, pauseParams)
+
+        val stopParams = LinearLayout.LayoutParams(0, -2, 1f)
+        stopParams.setMargins(dp(4), 0, 0, 0)
+        controls.addView(stop, stopParams)
         box.addView(controls)
         val list = store.profiles()
         if (list.isEmpty()) note("Create your first profile in Profiles.")
@@ -370,23 +378,33 @@ class MainActivity : Activity() {
             Runnable { start(mutableListOf<Profile>(p)) })
         command("Build / start a sequence", Runnable { this.sequence() })
         val bells = card()
-        bells.addView(text("Sound instruments", 18, INK))
-        if (Profile.SOUNDS.size > 0) bells.addView(
-            button(
+        bells.addView(text("Sounds", 18, INK))
+        if (Profile.SOUNDS.size > 0) {
+            val firstBtn = button(
                 Profile.SOUNDS[0],
                 Runnable { triggerSound(0) })
-        )
+            val firstParams = LinearLayout.LayoutParams(-1, -2)
+            firstParams.setMargins(0, dp(4), 0, dp(4))
+            bells.addView(firstBtn, firstParams)
+        }
         var row: LinearLayout? = null
         for (i in 1..<Profile.SOUNDS.size) {
             if ((i - 1) % 2 == 0) {
                 row = LinearLayout(this)
-                bells.addView(row)
+                row.orientation = LinearLayout.HORIZONTAL
+                val rowParams = LinearLayout.LayoutParams(-1, -2)
+                rowParams.setMargins(0, dp(2), 0, dp(2))
+                bells.addView(row, rowParams)
             }
             val sound = i
-            row!!.addView(
-                button(Profile.SOUNDS[sound], Runnable { triggerSound(sound) }),
-                LinearLayout.LayoutParams(0, -2, 1f)
-            )
+            val btn = button(Profile.SOUNDS[sound], Runnable { triggerSound(sound) })
+            val lp = LinearLayout.LayoutParams(0, -2, 1f)
+            if ((i - 1) % 2 == 0) {
+                lp.setMargins(0, 0, dp(4), 0)
+            } else {
+                lp.setMargins(dp(4), 0, 0, 0)
+            }
+            row!!.addView(btn, lp)
         }
         note("Sessions keep running when the screen locks. Pause or end them from the ongoing notification.")
     }
