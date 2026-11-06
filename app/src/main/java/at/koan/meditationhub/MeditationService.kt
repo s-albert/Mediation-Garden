@@ -238,6 +238,10 @@ class MeditationService : Service(), SensorEventListener {
         return engine != null && engine!!.active()
     }
 
+    fun isFinishing(): Boolean {
+        return closing
+    }
+
     fun elapsed(): Long {
         return if (engine == null) 0 else engine!!.elapsed()
     }
@@ -254,8 +258,8 @@ class MeditationService : Service(), SensorEventListener {
 
     fun status(): String {
         if (!error.isEmpty()) return error
-        if (engine == null) return "Preparing"
-        if (closing) return "Finishing"
+        if (engine == null) return "Preparing..."
+        if (closing) return "Finishing..."
         if (state() == SessionEngine.State.PAUSED) return "Paused"
         if (engine!!.delayRemaining() > 0) return "Settling in"
         return "Step " + (engine!!.index() + 1) + " of " + profiles.size + " · " + profile()!!.name

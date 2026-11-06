@@ -66,6 +66,7 @@ class MainActivity : Activity() {
     private var progressBar: ProgressBar? = null
     private var pause: Button? = null
     private var stop: Button? = null
+    private var profilesCard: LinearLayout? = null
     private var page: String? = "Timer"
     private var exportChant: String? = ""
     private var pendingStart: String? = null
@@ -80,7 +81,9 @@ class MainActivity : Activity() {
                 timer!!.setText(if (s == null) "00:00" else MeditationService.format(s.displayedTime()))
                 status!!.setText(if (s == null) "Inactive" else s.status())
                 if (progressBar != null) {
-                    if (s == null || !s.active()) {
+                    if (s?.isFinishing() == true) {
+                        progressBar!!.isIndeterminate = true
+                    } else if (s == null || !s.active()) {
                         progressBar!!.isIndeterminate = false
                         progressBar!!.progress = 0
                     } else if (s.delayRemaining() > 0) {
@@ -93,6 +96,12 @@ class MainActivity : Activity() {
                             val el = s.elapsed()
                             val prog = ((el.toDouble() / total.toDouble()) * 1000).toInt()
                             progressBar!!.progress = Math.max(0, Math.min(1000, prog))
+                        } else if (p != null && p.mode == 1) {
+                            progressBar!!.isIndeterminate = false
+                            val sweep = 60 * 60 * 1000L
+                            val phase = s.elapsed() % (2 * sweep)
+                            val position = if (phase <= sweep) phase else 2 * sweep - phase
+                            progressBar!!.progress = (position * 1000 / sweep).toInt()
                         } else if (p != null && p.mode == 2) {
                             progressBar!!.isIndeterminate = false
                             val el = s.elapsed()
@@ -109,8 +118,12 @@ class MainActivity : Activity() {
                         }
                     }
                 }
-                pause!!.setEnabled(s != null && s.active())
-                stop!!.setEnabled(s != null && s.active())
+                profilesCard?.visibility = if (s == null) View.VISIBLE else View.GONE
+                val sessionActive = s?.active() == true
+                pause!!.isEnabled = sessionActive
+                stop!!.isEnabled = sessionActive
+                pause!!.alpha = if (sessionActive) 1f else 0.5f
+                stop!!.alpha = if (sessionActive) 1f else 0.5f
                 val pauseLabel = if (s != null && s.state() == SessionEngine.State.PAUSED) "Resume" else "Pause"
                 if (pause!!.text != pauseLabel) {
                     pause!!.text = pauseLabel
@@ -246,6 +259,7 @@ class MainActivity : Activity() {
         page = name
         timer = null
         status = null
+        profilesCard = null
         root = LinearLayout(this)
         root.setOrientation(LinearLayout.VERTICAL)
         root.setBackgroundColor(BG)
@@ -357,8 +371,8 @@ class MainActivity : Activity() {
         tools.addView(redo, redoParams)
 
         val newBtn = button("New", Runnable {
-            AlertDialog.Builder(this).setTitle("Start a new garden?")
-                .setMessage("This clears the sand, stones and grass.")
+            AlertDialog.Builder(this).setTitle("Start with a new Zen Garden?")
+                .setMessage("This removes the stones and grass and smooths out the sand leaving an even surface.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton(
                     "Clear",
@@ -429,7 +443,7 @@ class MainActivity : Activity() {
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
         progressBar!!.max = 1000
         progressBar!!.progress = 0
-        val pParams = LinearLayout.LayoutParams(-1, dp(6))
+        val pParams = LinearLayout.LayoutParams(-1, dp(10))
         pParams.setMargins(0, dp(4), 0, dp(12))
         box.addView(progressBar, pParams)
         timer = text("00:00", 46, INK)
@@ -451,6 +465,11 @@ class MainActivity : Activity() {
         })
         setButtonIcon(pause!!, R.drawable.ic_pause)
         setButtonIcon(stop!!, R.drawable.ic_stop)
+        val sessionActive = MeditationService.current?.active() == true
+        pause!!.isEnabled = sessionActive
+        stop!!.isEnabled = sessionActive
+        pause!!.alpha = if (sessionActive) 1f else 0.5f
+        stop!!.alpha = if (sessionActive) 1f else 0.5f
         val pauseParams = LinearLayout.LayoutParams(0, -2, 1f)
         pauseParams.setMargins(0, 0, dp(4), 0)
         controls.addView(pause, pauseParams)
@@ -459,12 +478,27 @@ class MainActivity : Activity() {
         stopParams.setMargins(dp(4), 0, 0, 0)
         controls.addView(stop, stopParams)
         box.addView(controls)
+        val profilesCard = card()
+        this.profilesCard = profilesCard
+        profilesCard.visibility = if (MeditationService.current == null) View.VISIBLE else View.GONE
+        profilesCard.addView(text("Start Meditation Profile", 18, INK))
         val list = store.profiles()
-        if (list.isEmpty()) note("Create your first profile in Profiles.")
-        for (p in list) command(
-            p.name + "  ·  " + description(p),
-            Runnable { start(mutableListOf<Profile>(p)) })
-        command("Build / start a sequence", Runnable { this.sequence() })
+        if (list.isEmpty()) profilesCard.addView(text("Create your first profile in Profiles.", 15, MUTED))
+        for (p in list) {
+            val profileButton = button(
+                p.name + "  ·  " + description(p),
+                Runnable { start(mutableListOf<Profile>(p)) }
+            )
+            setButtonIcon(profileButton, R.drawable.ic_play)
+            val params = LinearLayout.LayoutParams(-1, -2)
+            params.setMargins(0, dp(6), 0, dp(6))
+            profilesCard.addView(profileButton, params)
+        }
+        val sequenceButton = button("Build / Start a Sequence", Runnable { this.sequence() })
+        setButtonIcon(sequenceButton, R.drawable.ic_sequence)
+        val sequenceParams = LinearLayout.LayoutParams(-1, -2)
+        sequenceParams.setMargins(0, dp(6), 0, dp(6))
+        profilesCard.addView(sequenceButton, sequenceParams)
         val bells = card()
         bells.addView(text("Sounds", 18, INK))
         if (Profile.SOUNDS.size > 0) {
@@ -520,7 +554,7 @@ class MainActivity : Activity() {
     }
 
     private fun profiles() {
-        title("Customize your procedure")
+        title("Customize your Procedure")
         note("Create a profile of each kind of your meditation")
         val newProfile = command("New Profile...", Runnable { editProfile(Profile(), true) })
         setButtonIcon(newProfile, R.drawable.ic_add)
@@ -738,8 +772,8 @@ class MainActivity : Activity() {
         for (p in store.profiles()) if (p.mode == 0) available.add(p)
         if (available.isEmpty()) {
             message(
-                "Create a duration profile",
-                "Sequences combine saved duration profiles in the order you choose."
+                "Create a meditation profile first",
+                "Sequences combine saved meditation profiles in the order you choose. Use the 'Profile' button."
             )
             return
         }
