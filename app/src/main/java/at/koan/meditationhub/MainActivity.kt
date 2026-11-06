@@ -111,7 +111,11 @@ class MainActivity : Activity() {
                 }
                 pause!!.setEnabled(s != null && s.active())
                 stop!!.setEnabled(s != null && s.active())
-                pause!!.setText(if (s != null && s.state() == SessionEngine.State.PAUSED) "Resume" else "Pause")
+                val pauseLabel = if (s != null && s.state() == SessionEngine.State.PAUSED) "Resume" else "Pause"
+                if (pause!!.text != pauseLabel) {
+                    pause!!.text = pauseLabel
+                    setButtonIcon(pause!!, if (pauseLabel == "Resume") R.drawable.ic_play else R.drawable.ic_pause)
+                }
             }
             handler.postDelayed(this, 400)
         }
@@ -208,11 +212,21 @@ class MainActivity : Activity() {
         return b
     }
 
-    private fun command(value: String?, action: Runnable) {
+    private fun setButtonIcon(button: Button, iconRes: Int) {
+        val icon = getDrawable(iconRes)!!.mutate()
+        icon.setTintList(button.textColors)
+        icon.setBounds(0, 0, dp(24), dp(24))
+        button.setCompoundDrawablesRelative(icon, null, null, null)
+        button.compoundDrawablePadding = dp(8)
+        button.setPaddingRelative(dp(16), button.paddingTop, dp(16), button.paddingBottom)
+    }
+
+    private fun command(value: String?, action: Runnable): Button {
         val b = button(value, action)
         val params = LinearLayout.LayoutParams(-1, -2)
         params.setMargins(0, dp(6), 0, dp(6))
         content.addView(b, params)
+        return b
     }
 
     private fun card(): LinearLayout {
@@ -255,7 +269,7 @@ class MainActivity : Activity() {
                 i
             }
         }
-        val brand = text("  MeditationHub", 20, ACCENT)
+        val brand = text("  Meditation Hub", 20, ACCENT)
         brand.setPadding(dp(12), dp(14), dp(12), dp(10))
         root.addView(brand)
         val navScroll = HorizontalScrollView(this)
@@ -311,7 +325,14 @@ class MainActivity : Activity() {
         title("Zen Garden")
         note("Drag to rake, outline a stone, or plant grass. Use two fingers to align the rake. Your garden saves automatically.")
         val garden = ZenGardenView(this)
-        val tool = select(content, "Garden tool", arrayOf<String>("Rake", "Stone", "Grass"), 0)
+        val toolRow = LinearLayout(this)
+        toolRow.orientation = LinearLayout.HORIZONTAL
+        toolRow.gravity = Gravity.CENTER_VERTICAL
+        val tool = select(toolRow, "Garden Object:", arrayOf<String>("Rake", "Stone", "Grass"), 0)
+        val toolParams = LinearLayout.LayoutParams(0, -2, 1f)
+        toolParams.marginStart = dp(12)
+        tool.layoutParams = toolParams
+        content.addView(toolRow, LinearLayout.LayoutParams(-1, -2))
         tool.setOnItemSelectedListener(object : OnItemSelectedListener {
             override fun onItemSelected(
                 parent: AdapterView<*>?,
@@ -345,7 +366,7 @@ class MainActivity : Activity() {
                 .show()
         })
         val newParams = LinearLayout.LayoutParams(0, -2, 1f)
-        newParams.setMargins(dp(4), 0, 0, 0)
+        newParams.setMargins(dp(4), 0, dp(4), 0)
         tools.addView(newBtn, newParams)
         garden.setOnChanged(Runnable {
             undo.setEnabled(garden.canUndo())
@@ -354,7 +375,7 @@ class MainActivity : Activity() {
         undo.setEnabled(garden.canUndo())
         redo.setEnabled(garden.canRedo())
         content.addView(tools)
-        command("Rake options", Runnable {
+        val rakeOptions = button("Options", Runnable {
             val b = form()
             val teeth = number(b, "Teeth (1–20)", garden.teeth)
             val spacing = number(b, "Tooth spacing (2–15)", garden.spacing)
@@ -378,7 +399,25 @@ class MainActivity : Activity() {
             })
             dialog.show()
         })
-        content.addView(garden, LinearLayout.LayoutParams(-1, dp(480)))
+        val rakeParams = LinearLayout.LayoutParams(0, -2, 1f)
+        rakeParams.setMargins(dp(4), 0, 0, 0)
+        tools.addView(rakeOptions, rakeParams)
+        for ((actionButton, iconRes) in listOf(
+            undo to R.drawable.ic_undo,
+            redo to R.drawable.ic_redo,
+            newBtn to R.drawable.ic_add,
+            rakeOptions to R.drawable.ic_tune
+        )) {
+            val icon = getDrawable(iconRes)!!.mutate()
+            icon.setTintList(actionButton.textColors)
+            icon.setBounds(0, 0, dp(24), dp(24))
+            actionButton.setCompoundDrawablesRelative(null, icon, null, null)
+            actionButton.compoundDrawablePadding = dp(4)
+            actionButton.setPaddingRelative(dp(8), dp(8), dp(8), dp(8))
+        }
+        val gardenParams = LinearLayout.LayoutParams(-1, dp(480))
+        gardenParams.topMargin = dp(12)
+        content.addView(garden, gardenParams)
     }
 
     private fun timer() {
@@ -399,7 +438,7 @@ class MainActivity : Activity() {
         box.addView(timer)
         val controls = LinearLayout(this)
         pause = button("Pause", Runnable { control(MeditationService.PAUSE) })
-        stop = button("Stop & save", Runnable {
+        stop = button("Stop & Save", Runnable {
             AlertDialog.Builder(this).setTitle("End this practice?")
                 .setMessage("Time already meditated will be saved to your logbook.")
                 .setNegativeButton("Continue", null).setPositiveButton(
@@ -410,6 +449,8 @@ class MainActivity : Activity() {
                         )
                     }).show()
         })
+        setButtonIcon(pause!!, R.drawable.ic_pause)
+        setButtonIcon(stop!!, R.drawable.ic_stop)
         val pauseParams = LinearLayout.LayoutParams(0, -2, 1f)
         pauseParams.setMargins(0, 0, dp(4), 0)
         controls.addView(pause, pauseParams)
@@ -481,20 +522,23 @@ class MainActivity : Activity() {
     private fun profiles() {
         title("Customize your procedure")
         note("Create a profile of each kind of your meditation")
-        command("New profile", Runnable { editProfile(Profile(), true) })
+        val newProfile = command("New Profile...", Runnable { editProfile(Profile(), true) })
+        setButtonIcon(newProfile, R.drawable.ic_add)
         for (p in store.profiles()) {
             val b = card()
             b.addView(text(p.name, 21, INK))
             b.addView(text(description(p) + " · " + p.delaySeconds + " sec preparation", 15, MUTED))
+            val actions = LinearLayout(this)
+            actions.orientation = LinearLayout.HORIZONTAL
             val startBtn = button("Start", Runnable { start(mutableListOf<Profile>(p)) })
-            val startParams = LinearLayout.LayoutParams(-1, -2)
-            startParams.setMargins(0, dp(6), 0, dp(6))
-            b.addView(startBtn, startParams)
+            val startParams = LinearLayout.LayoutParams(0, -2, 1f)
+            startParams.setMargins(0, dp(6), dp(4), dp(6))
+            actions.addView(startBtn, startParams)
 
             val editBtn = button("Edit", Runnable { editProfile(p.copy(), false) })
-            val editParams = LinearLayout.LayoutParams(-1, -2)
-            editParams.setMargins(0, dp(6), 0, dp(6))
-            b.addView(editBtn, editParams)
+            val editParams = LinearLayout.LayoutParams(0, -2, 1f)
+            editParams.setMargins(dp(4), dp(6), dp(4), dp(6))
+            actions.addView(editBtn, editParams)
 
             val deleteBtn = button("Delete", Runnable {
                 AlertDialog.Builder(this).setTitle("Delete " + p.name + "?")
@@ -509,9 +553,22 @@ class MainActivity : Activity() {
                             show("Profiles")
                         }).show()
             })
-            val deleteParams = LinearLayout.LayoutParams(-1, -2)
-            deleteParams.setMargins(0, dp(6), 0, dp(6))
-            b.addView(deleteBtn, deleteParams)
+            val deleteParams = LinearLayout.LayoutParams(0, -2, 1f)
+            deleteParams.setMargins(dp(4), dp(6), 0, dp(6))
+            actions.addView(deleteBtn, deleteParams)
+            for ((actionButton, iconRes) in listOf(
+                startBtn to R.drawable.ic_play,
+                editBtn to R.drawable.ic_edit,
+                deleteBtn to R.drawable.ic_delete
+            )) {
+                val icon = getDrawable(iconRes)!!.mutate()
+                icon.setTintList(actionButton.textColors)
+                icon.setBounds(0, 0, dp(24), dp(24))
+                actionButton.setCompoundDrawablesRelative(null, icon, null, null)
+                actionButton.compoundDrawablePadding = dp(4)
+                actionButton.setPaddingRelative(dp(8), dp(8), dp(8), dp(8))
+            }
+            b.addView(actions, LinearLayout.LayoutParams(-1, -2))
         }
     }
 
@@ -636,7 +693,7 @@ class MainActivity : Activity() {
             p.loop = loop.isChecked()
         }
         val dialog =
-            AlertDialog.Builder(this).setTitle(if (isNew) "New profile" else "Edit profile")
+            AlertDialog.Builder(this).setTitle(if (isNew) "New Profile" else "Edit profile")
                 .setView(scroll(b))
                 .setNegativeButton(
                     "Cancel",
@@ -815,24 +872,44 @@ class MainActivity : Activity() {
     private fun chants() {
         title("Words for your practice")
         note("Write chants or import (UTF-8) text files")
-        command("New chant", Runnable { editChant(null) })
-        command("Import text file", Runnable { openDocument(CHANT_IMPORT, "text/*") })
+        val actions = LinearLayout(this)
+        actions.orientation = LinearLayout.HORIZONTAL
+        val newChant = button("New Chant...", Runnable { editChant(null) })
+        val importText = button("Import Text File...", Runnable { openDocument(CHANT_IMPORT, "text/*") })
+        for ((actionButton, iconRes) in listOf(
+            newChant to R.drawable.ic_add,
+            importText to R.drawable.ic_import
+        )) {
+            val icon = getDrawable(iconRes)!!.mutate()
+            icon.setTintList(actionButton.textColors)
+            icon.setBounds(0, 0, dp(24), dp(24))
+            actionButton.setCompoundDrawablesRelative(null, icon, null, null)
+            actionButton.compoundDrawablePadding = dp(4)
+            actionButton.setPaddingRelative(dp(8), dp(8), dp(8), dp(8))
+        }
+        val newChantParams = LinearLayout.LayoutParams(0, -2, 1f)
+        newChantParams.setMargins(0, dp(6), dp(4), dp(6))
+        actions.addView(newChant, newChantParams)
+        val importParams = LinearLayout.LayoutParams(0, -2, 1f)
+        importParams.setMargins(dp(4), dp(6), 0, dp(6))
+        actions.addView(importText, importParams)
+        content.addView(actions, LinearLayout.LayoutParams(-1, -2))
         val all = store.chants()
         for (i in 0..<all.length()) {
             val chant = all.getJSONObject(i)
             val b = card()
             b.addView(text(chant.getString("name"), 21, INK))
-            b.addView(button("Read", Runnable { readChant(chant) }))
-            b.addView(button("Edit", Runnable { editChant(chant) }))
-            b.addView(button("Export text", Runnable {
+            val readBtn = button("Read", Runnable { readChant(chant) })
+            val editBtn = button("Edit", Runnable { editChant(chant) })
+            val exportBtn = button("Export Text...", Runnable {
                 exportChant = chant.optString("text")
                 createDocument(
                     CHANT_EXPORT,
                     "text/plain",
                     safeName(chant.optString("name")) + ".txt"
                 )
-            }))
-            b.addView(button("Delete", Runnable {
+            })
+            val deleteBtn = button("Delete", Runnable {
                 AlertDialog.Builder(this).setTitle("Delete this chant?")
                     .setNegativeButton("Cancel", null)
                     .setPositiveButton(
@@ -841,7 +918,33 @@ class MainActivity : Activity() {
                             remove("chant", chant.optString("id"))
                             show("Chants")
                         }).show()
-            }))
+            })
+            val chantActions = listOf(
+                readBtn to R.drawable.ic_read,
+                editBtn to R.drawable.ic_edit,
+                exportBtn to R.drawable.ic_export,
+                deleteBtn to R.drawable.ic_delete
+            )
+            for (rowActions in chantActions.chunked(2)) {
+                val row = LinearLayout(this)
+                row.orientation = LinearLayout.HORIZONTAL
+                for ((column, action) in rowActions.withIndex()) {
+                    val (actionButton, iconRes) = action
+                    val icon = getDrawable(iconRes)!!.mutate()
+                    icon.setTintList(actionButton.textColors)
+                    icon.setBounds(0, 0, dp(24), dp(24))
+                    actionButton.setCompoundDrawablesRelative(null, icon, null, null)
+                    actionButton.compoundDrawablePadding = dp(4)
+                    actionButton.setPaddingRelative(dp(8), dp(8), dp(8), dp(8))
+                    val params = LinearLayout.LayoutParams(0, -2, 1f)
+                    params.setMargins(
+                        if (column == 0) 0 else dp(4), dp(6),
+                        if (column == 0) dp(4) else 0, dp(6)
+                    )
+                    row.addView(actionButton, params)
+                }
+                b.addView(row, LinearLayout.LayoutParams(-1, -2))
+            }
         }
     }
 
@@ -988,7 +1091,8 @@ class MainActivity : Activity() {
             row.addView(text((amount / 60000).toString() + " m", 12, MUTED))
             stats.addView(row)
         }
-        command("Add a past meditation", Runnable { this.manualLog() })
+        val addPreviousMeditation = command("Add a Previous Meditation...", Runnable { this.manualLog() })
+        setButtonIcon(addPreviousMeditation, R.drawable.ic_add)
         val entries: MutableList<JSONObject> = ArrayList<JSONObject>()
         for (i in 0..<a.length()) entries.add(a.getJSONObject(i))
         entries.sortWith(Comparator { x: JSONObject?, y: JSONObject? ->
@@ -1022,7 +1126,7 @@ class MainActivity : Activity() {
                     e.optString("notes"),
                     InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
                 )
-                AlertDialog.Builder(this).setTitle("Session notes").setView(scroll(form))
+                AlertDialog.Builder(this).setTitle("Meditation session notes").setView(scroll(form))
                     .setNegativeButton("Cancel", null).setPositiveButton(
                         "Save",
                         DialogInterface.OnClickListener { d: DialogInterface?, w: Int ->
@@ -1038,12 +1142,14 @@ class MainActivity : Activity() {
                             }
                         }).show()
             })
-            val notesParams = LinearLayout.LayoutParams(-1, -2)
-            notesParams.setMargins(0, dp(6), 0, dp(6))
-            b.addView(notesBtn, notesParams)
+            val actions = LinearLayout(this)
+            actions.orientation = LinearLayout.HORIZONTAL
+            val notesParams = LinearLayout.LayoutParams(0, -2, 1f)
+            notesParams.setMargins(0, dp(6), dp(4), dp(6))
+            actions.addView(notesBtn, notesParams)
 
             val deleteBtn = button("Delete", Runnable {
-                AlertDialog.Builder(this).setTitle("Delete this log entry?")
+                AlertDialog.Builder(this).setTitle("Delete this meditation entry?")
                     .setNegativeButton("Cancel", null)
                     .setPositiveButton(
                         "Delete",
@@ -1052,9 +1158,21 @@ class MainActivity : Activity() {
                             show("Logbook")
                         }).show()
             })
-            val deleteParams = LinearLayout.LayoutParams(-1, -2)
-            deleteParams.setMargins(0, dp(6), 0, dp(6))
-            b.addView(deleteBtn, deleteParams)
+            val deleteParams = LinearLayout.LayoutParams(0, -2, 1f)
+            deleteParams.setMargins(dp(4), dp(6), 0, dp(6))
+            actions.addView(deleteBtn, deleteParams)
+            for ((actionButton, iconRes) in listOf(
+                notesBtn to R.drawable.ic_edit,
+                deleteBtn to R.drawable.ic_delete
+            )) {
+                val icon = getDrawable(iconRes)!!.mutate()
+                icon.setTintList(actionButton.textColors)
+                icon.setBounds(0, 0, dp(24), dp(24))
+                actionButton.setCompoundDrawablesRelative(null, icon, null, null)
+                actionButton.compoundDrawablePadding = dp(4)
+                actionButton.setPaddingRelative(dp(8), dp(8), dp(8), dp(8))
+            }
+            b.addView(actions, LinearLayout.LayoutParams(-1, -2))
         }
     }
 
@@ -1125,10 +1243,10 @@ class MainActivity : Activity() {
     }
 
     private fun backup() {
-        title("Keep your practice close.")
+        title("Keep your Practice Settings")
         note("Export profiles, chants and your logbook as one JSON backup file. Restore merges adds the backup but keeps existing entries.")
-        command(
-            "Export backup",
+        val exportBackup = button(
+            "Export Backup",
             Runnable {
                 createDocument(
                     EXPORT,
@@ -1136,7 +1254,7 @@ class MainActivity : Activity() {
                     "MeditationHub-" + LocalDate.now() + ".json"
                 )
             })
-        command("Restore backup", Runnable {
+        val restoreBackup = button("Restore Backup", Runnable {
             val s = MeditationService.current
             if (s != null) {
                 toast("End the session before restoring a backup.")
@@ -1144,6 +1262,27 @@ class MainActivity : Activity() {
             }
             openDocument(IMPORT, "*/*")
         })
+        val actions = LinearLayout(this)
+        actions.orientation = LinearLayout.HORIZONTAL
+        for ((index, action) in listOf(
+            exportBackup to R.drawable.ic_export,
+            restoreBackup to R.drawable.ic_import
+        ).withIndex()) {
+            val (actionButton, iconRes) = action
+            val icon = getDrawable(iconRes)!!.mutate()
+            icon.setTintList(actionButton.textColors)
+            icon.setBounds(0, 0, dp(24), dp(24))
+            actionButton.setCompoundDrawablesRelative(null, icon, null, null)
+            actionButton.compoundDrawablePadding = dp(4)
+            actionButton.setPaddingRelative(dp(8), dp(8), dp(8), dp(8))
+            val params = LinearLayout.LayoutParams(0, -2, 1f)
+            params.setMargins(
+                if (index == 0) 0 else dp(4), dp(6),
+                if (index == 0) dp(4) else 0, dp(6)
+            )
+            actions.addView(actionButton, params)
+        }
+        content.addView(actions, LinearLayout.LayoutParams(-1, -2))
         note("The system file picker can save to OneDrive, Google Drive, or another installed document provider. Background audio files must be selected again on a new device.")
         command("About Meditation Hub", Runnable {
             message(
