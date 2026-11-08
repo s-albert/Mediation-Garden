@@ -9,9 +9,14 @@ import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import org.json.JSONArray
 import android.graphics.RectF
 import android.graphics.Shader
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.media.AudioAttributes
 import android.view.MotionEvent
 import android.view.View
 import java.lang.IllegalStateException
@@ -27,6 +32,49 @@ import kotlin.math.sin
 /** Touch adaptation of WebMoment ZenGarden's sand, rake, stones and grass.  */
 class ZenGardenView(context: Context) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rakeIndicatorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xff79502e.toInt()
+        strokeWidth = 4f * resources.displayMetrics.density
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val rakeHalfBar = 20f * resources.displayMetrics.density
+    private val rakeHandleLength = rakeHalfBar * 4f
+    private val rakeHandlePaint = Paint(rakeIndicatorPaint).apply {
+        strokeWidth = 2f * resources.displayMetrics.density
+    }
+    private val groovePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+    private val grooveWidths = floatArrayOf(8f, 5f, 2.5f)
+    private val grooveAlphas = intArrayOf(18, 38, 85)
+
+    private fun drawSoftGroove(canvas: Canvas, path: Path, color: Int) {
+        // Translucent strokes soften the edge on hardware-accelerated canvases.
+        groovePaint.color = color
+        for (i in grooveWidths.indices) {
+            groovePaint.strokeWidth = grooveWidths[i]
+            groovePaint.alpha = grooveAlphas[i]
+            canvas.drawPath(path, groovePaint)
+        }
+    }
+    private val rakeMask = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xeb000000.toInt()
+        style = Paint.Style.FILL_AND_STROKE
+        strokeWidth = 6f
+        strokeJoin = Paint.Join.ROUND
+        xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
+    }
+    private val rakeVibrator = context.getSystemService(Vibrator::class.java)
+    private val rakeVibration = VibrationEffect.createOneShot(
+        15L,
+        if (rakeVibrator?.hasAmplitudeControl() == true) 60 else VibrationEffect.DEFAULT_AMPLITUDE
+    )
+    private val rakeVibrationAttributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        .build()
     private val actions = ArrayList<JSONObject>()
     private val undone = ArrayList<JSONObject>()
     private val visible = ArrayList<JSONObject>()
@@ -46,6 +94,9 @@ class ZenGardenView(context: Context) : View(context) {
     private var secondaryId = -1
     private var direction = 0.0
     private var lift = false
+    private var hapticX = 0f
+    private var hapticY = 0f
+    private var lastHapticTime = 0L
     private var tool: String? = "Rake"
     var teeth: Int
         private set
@@ -141,13 +192,13 @@ class ZenGardenView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        canvas.drawColor(-0x26365b)
+        canvas.drawColor(0xffc5c5c5.toInt())
         canvas.save()
         canvas.scale(getWidth() / 1000f, getHeight() / 1000f)
         // A stable grain pattern avoids flicker while drawing.
         grain.setSeed(41)
         paint.setStyle(Paint.Style.FILL)
-        paint.setColor(0x28908364)
+        paint.setColor(0x28757575)
         for (i in 0..5999) canvas.drawCircle(
             grain.nextInt(1000).toFloat(),
             grain.nextInt(1000).toFloat(),
@@ -157,6 +208,8 @@ class ZenGardenView(context: Context) : View(context) {
         visible.clear()
         visible.addAll(actions)
         if (current != null) visible.add(current!!)
+        // Keep grooves on their own layer so fresh strokes reveal the sand beneath.
+        canvas.saveLayer(0f, 0f, 1000f, 1000f, null)
         // Stones mask the rake: grooves cannot cross their surface.
         for (a in visible) if ("Rake" == a.optString("tool")) {
             paint.setStyle(Paint.Style.STROKE)
@@ -166,6 +219,33 @@ class ZenGardenView(context: Context) : View(context) {
             val dirs = a.optJSONArray("directions")
             val gaps = a.optJSONArray("breaks")
             if (pts == null) continue
+            // Fade older grooves only within the area swept by this rake.
+            tempPath.reset()
+            val halfWidth = (a.optInt("teeth", 9) - 1) * a.optInt("spacing", 5).toFloat()
+            var sample = 2
+            while (sample + 1 < pts.length()) {
+                if (gaps?.optBoolean(sample / 2) != true) {
+                    val previousAngle = dirs?.optDouble(sample / 2 - 1)
+                        ?: Math.toRadians(a.optInt("angle").toDouble())
+                    val nextAngle = dirs?.optDouble(sample / 2)
+                        ?: Math.toRadians(a.optInt("angle").toDouble())
+                    val x0 = pts.optDouble(sample - 2).toFloat()
+                    val y0 = pts.optDouble(sample - 1).toFloat()
+                    val x1 = pts.optDouble(sample).toFloat()
+                    val y1 = pts.optDouble(sample + 1).toFloat()
+                    val dx0 = cos(previousAngle).toFloat() * halfWidth
+                    val dy0 = sin(previousAngle).toFloat() * halfWidth
+                    val dx1 = cos(nextAngle).toFloat() * halfWidth
+                    val dy1 = sin(nextAngle).toFloat() * halfWidth
+                    tempPath.moveTo(x0 - dx0, y0 - dy0)
+                    tempPath.lineTo(x0 + dx0, y0 + dy0)
+                    tempPath.lineTo(x1 + dx1, y1 + dy1)
+                    tempPath.lineTo(x1 - dx1, y1 - dy1)
+                    tempPath.close()
+                }
+                sample += 2
+            }
+            canvas.drawPath(tempPath, rakeMask)
             for (t in 0..<a.optInt("teeth", 9)) {
                 val offset = (t - (a.optInt("teeth", 9) - 1) / 2f) * a.optInt("spacing", 5) * 2
                 tempPath.reset()
@@ -182,15 +262,14 @@ class ZenGardenView(context: Context) : View(context) {
                     ) else tempPath.lineTo(x, y)
                     i += 2
                 }
-                paint.setColor(-0x5c6c8c)
-                canvas.drawPath(tempPath, paint)
+                drawSoftGroove(canvas, tempPath, 0xff858585.toInt())
                 canvas.save()
                 canvas.translate(2f, 2f)
-                paint.setColor(-0x111f43)
-                canvas.drawPath(tempPath, paint)
+                drawSoftGroove(canvas, tempPath, 0xffe4e4e4.toInt())
                 canvas.restore()
             }
         }
+        canvas.restore()
         for (a in visible) if ("Stone" == a.optString("tool")) {
             val p = path(a, tempPath)
             p.close()
@@ -237,11 +316,27 @@ class ZenGardenView(context: Context) : View(context) {
             }
         }
         canvas.restore()
+        val rakePoints = current?.optJSONArray("points")
+        if (current?.optString("tool") == "Rake" && rakePoints != null && rakePoints.length() >= 2) {
+            val x = rakePoints.optDouble(rakePoints.length() - 2).toFloat() * width / 1000f
+            val y = rakePoints.optDouble(rakePoints.length() - 1).toFloat() * height / 1000f
+            // Match the grooves' angle after the garden's non-square scaling.
+            val dx = cos(direction).toFloat() * width
+            val dy = sin(direction).toFloat() * height
+            val length = hypot(dx, dy).coerceAtLeast(1f)
+            val halfBar = rakeHalfBar
+            val offsetX = dx / length * halfBar
+            val offsetY = dy / length * halfBar
+            canvas.drawLine(x, y, x - offsetY * 4f, y + offsetX * 4f, rakeHandlePaint)
+            canvas.drawLine(x - offsetX, y - offsetY, x + offsetX, y + offsetY, rakeIndicatorPaint)
+        }
     }
 
-    private fun point(x: Float, y: Float) {
-        points!!.put(Math.round(max(0f, min(1000f, x * 1000 / max(1, getWidth())))))
-        points!!.put(Math.round(max(0f, min(1000f, y * 1000 / max(1, getHeight())))))
+    private fun point(x: Float, y: Float, clamp: Boolean = true) {
+        val gardenX = x * 1000 / max(1, width)
+        val gardenY = y * 1000 / max(1, height)
+        points!!.put(Math.round(if (clamp) gardenX.coerceIn(0f, 1000f) else gardenX))
+        points!!.put(Math.round(if (clamp) gardenY.coerceIn(0f, 1000f) else gardenY))
     }
 
     private fun sample(event: MotionEvent, history: Int) {
@@ -260,7 +355,20 @@ class ZenGardenView(context: Context) : View(context) {
             if (hypot(dx.toDouble(), dy.toDouble()) > 1) direction =
                 atan2((dy / max(1, getHeight())).toDouble(), (dx / max(1, getWidth())).toDouble())
         }
-        point(x, y)
+        if (current!!.optString("tool") == "Rake") {
+            val dx = cos(direction).toFloat() * width
+            val dy = sin(direction).toFloat() * height
+            val length = hypot(dx, dy).coerceAtLeast(1f)
+            // The touch grips the handle's end; the head draws ahead of it.
+            // Allow the head off-canvas rather than shortening the handle at an edge.
+            point(
+                x + dy / length * rakeHandleLength,
+                y - dx / length * rakeHandleLength,
+                clamp = false
+            )
+        } else {
+            point(x, y)
+        }
         try {
             directions!!.put(direction)
             breaks!!.put(lift)
@@ -270,11 +378,33 @@ class ZenGardenView(context: Context) : View(context) {
         lift = false
     }
 
+    private fun rakeHaptic(event: MotionEvent) {
+        if (current?.optString("tool") != "Rake") return
+        val index = event.findPointerIndex(primaryId)
+        if (index < 0) return
+        val x = event.getX(index)
+        val y = event.getY(index)
+        if (x < 0 || x > width || y < 0 || y > height) return
+        val distance = hypot(x - hapticX, y - hapticY)
+        if (distance >= 6 * resources.displayMetrics.density &&
+            event.eventTime - lastHapticTime >= 60L) {
+            if (rakeVibrator?.hasVibrator() == true) {
+                rakeVibrator.vibrate(rakeVibration, rakeVibrationAttributes)
+            }
+            hapticX = x
+            hapticY = y
+            lastHapticTime = event.eventTime
+        }
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.getActionMasked()) {
             MotionEvent.ACTION_DOWN -> {
                 if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true)
                 primaryId = event.getPointerId(0)
+                hapticX = event.x
+                hapticY = event.y
+                lastHapticTime = event.eventTime - 60L
                 secondaryId = -1
                 lift = false
                 direction = Math.toRadians(angle.toDouble())
@@ -298,6 +428,7 @@ class ZenGardenView(context: Context) : View(context) {
             }
 
             MotionEvent.ACTION_MOVE -> if (current != null) {
+                rakeHaptic(event)
                 var i = 0
                 while (i < event.getHistorySize()) {
                     sample(event, i)
@@ -318,6 +449,11 @@ class ZenGardenView(context: Context) : View(context) {
                             break
                         }
                         i++
+                    }
+                    val next = event.findPointerIndex(primaryId)
+                    if (next >= 0) {
+                        hapticX = event.getX(next)
+                        hapticY = event.getY(next)
                     }
                     lift = true // Do not draw a line between the two finger positions.
                 }

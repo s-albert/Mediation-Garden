@@ -59,6 +59,7 @@ import java.util.UUID
 class MainActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var store: Store
+    private lateinit var sequenceAddon: SequenceAddon
     private lateinit var root: LinearLayout
     private lateinit var content: LinearLayout
     private var timer: TextView? = null
@@ -145,6 +146,7 @@ class MainActivity : Activity() {
         super.onCreate(state)
         android.util.Log.d("Meditation Hub", "onCreate called")
         store = Store(this)
+        sequenceAddon = SequenceAddon(this)
         if (MeditationService.current == null) store.recover()
         if (state != null) {
             page = state.getString("page", "Timer")
@@ -171,6 +173,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         handler.post(refresh)
+        sequenceAddon.refresh()
     }
 
     override fun onPause() {
@@ -182,6 +185,11 @@ class MainActivity : Activity() {
             preview!!.release()
             preview = null
         }
+    }
+
+    override fun onDestroy() {
+        sequenceAddon.close()
+        super.onDestroy()
     }
 
     private fun dp(n: Int): Int {
@@ -337,7 +345,7 @@ class MainActivity : Activity() {
 
     private fun zenGarden() {
         title("Zen Garden")
-        note("Drag to rake, outline a stone, or plant grass. Use two fingers to align the rake. Your garden saves automatically.")
+        note("Drag slowly to rake, outline a stone, or plant grass. Use two fingers to align the rake. Your garden saves automatically.")
         val garden = ZenGardenView(this)
         val toolRow = LinearLayout(this)
         toolRow.orientation = LinearLayout.HORIZONTAL
@@ -768,6 +776,10 @@ class MainActivity : Activity() {
     }
 
     private fun sequence() {
+        sequenceAddon.open { sequenceBuilder() }
+    }
+
+    private fun sequenceBuilder() {
         val available: MutableList<Profile> = ArrayList<Profile>()
         for (p in store.profiles()) if (p.mode == 0) available.add(p)
         if (available.isEmpty()) {
