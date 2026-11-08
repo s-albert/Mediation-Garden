@@ -20,7 +20,6 @@ import android.widget.Button
 import org.json.JSONArray
 import org.json.JSONException
 import kotlin.math.abs
-import kotlin.math.atan2
 
 /** Device checks without a third-party test runner. Run with connectedDebugAndroidTest.  */
 class SmokeInstrumentation : Instrumentation() {
@@ -227,10 +226,11 @@ class SmokeInstrumentation : Instrumentation() {
             garden.undo()
             require(garden.canRedo(), "Garden undo failed")
             garden.redo()
-            garden.configure(12, 7, 90)
+            garden.configure(12, 7, 0, 7)
             val restored = ZenGardenView(c)
             require(
-                restored.canUndo() && restored.teeth == 12 && restored.spacing == 7 && restored.angle == 90,
+                restored.canUndo() && restored.teeth == 12 && restored.spacing == 7 &&
+                    restored.angle == 0 && restored.strength == 7,
                 "Garden did not survive view recreation"
             )
             restored.undo()
@@ -256,32 +256,39 @@ class SmokeInstrumentation : Instrumentation() {
                 restored,
                 MotionEvent.ACTION_MOVE,
                 intArrayOf(12, 7),
-                floatArrayOf(210f, 300f, 110f, 100f)
+                floatArrayOf(100f, 200f, 100f, 100f)
             )
             touch(
                 restored,
                 MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT),
                 intArrayOf(12, 7),
-                floatArrayOf(210f, 300f, 110f, 100f)
+                floatArrayOf(100f, 200f, 100f, 100f)
             )
+            touch(restored, MotionEvent.ACTION_MOVE, intArrayOf(12), floatArrayOf(220f, 310f))
             touch(restored, MotionEvent.ACTION_UP, intArrayOf(12), floatArrayOf(220f, 310f))
             try {
                 val stroke = JSONArray(prefs.getString("drawing", "[]")).getJSONObject(0)
+                val points = stroke.getJSONArray("points")
                 val dirs = stroke.getJSONArray("directions")
-                require(abs(dirs.getDouble(1)) < .001, "Two-finger horizontal alignment failed")
-                val diagonal = atan2(200.0 / 800, 100.0 / 600)
                 require(
-                    abs(dirs.getDouble(2) - diagonal) < .001,
-                    "Rake did not follow fingers in a rectangular view"
+                    points.length() == 6 && dirs.length() == 3,
+                    "Two-finger alignment should move only the rake preview"
                 )
-                require(abs(dirs.getDouble(1)) < .001, "Rotation changed earlier grooves")
                 require(
-                    stroke.getJSONArray("breaks").getBoolean(4),
+                    abs(dirs.getDouble(0)) < .001 &&
+                        abs(dirs.getDouble(1) - Math.PI / 2) < .001 &&
+                        dirs.getDouble(1) == dirs.getDouble(2),
+                    "One-finger drawing did not retain the two-finger alignment"
+                )
+                require(
+                    stroke.getJSONArray("breaks").getBoolean(1),
                     "Primary finger handoff joined distant positions"
                 )
                 require(
-                    stroke.getJSONArray("points").getInt(4) == 183,
-                    "Pointer reordering changed the drawing finger"
+                    points.getInt(2) == Math.round(
+                        (220f + 80f * c.resources.displayMetrics.density) * 1000 / 600
+                    ) && points.getInt(3) == Math.round(310f * 1000 / 800),
+                    "One-finger drawing did not follow the handed-off pointer"
                 )
             } catch (error: JSONException) {
                 throw AssertionError(error)
