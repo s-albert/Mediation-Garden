@@ -23,6 +23,7 @@ import android.os.Handler
 import android.os.Looper
 import android.text.InputType
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.View.OnApplyWindowInsetsListener
 import android.view.WindowInsets
@@ -37,6 +38,7 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.TimePicker
@@ -68,6 +70,8 @@ class MainActivity : Activity() {
     private var pause: Button? = null
     private var stop: Button? = null
     private var profilesCard: LinearLayout? = null
+    private var gardenView: ZenGardenView? = null
+    private val gardenVolumeKeys = mutableSetOf<Int>()
     private var page: String? = "Timer"
     private var exportChant: String? = ""
     private var pendingStart: String? = null
@@ -268,6 +272,7 @@ class MainActivity : Activity() {
         timer = null
         status = null
         profilesCard = null
+        gardenView = null
         root = LinearLayout(this)
         root.setOrientation(LinearLayout.VERTICAL)
         root.setBackgroundColor(BG)
@@ -343,10 +348,30 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        val rotation = when (keyCode) {
+            KeyEvent.KEYCODE_VOLUME_UP -> -1
+            KeyEvent.KEYCODE_VOLUME_DOWN -> 1
+            else -> 0
+        }
+        if (rotation != 0 && gardenView?.rotateRake(rotation) == true) {
+            gardenVolumeKeys.add(keyCode)
+            return true
+        }
+        if (keyCode in gardenVolumeKeys) return true
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (gardenVolumeKeys.remove(keyCode)) return true
+        return super.onKeyUp(keyCode, event)
+    }
+
     private fun zenGarden() {
         title("Zen Garden")
-        note("Drag slowly to rake, outline a stone, or plant grass. Use two fingers to align the rake. Your garden saves automatically.")
+        note("Drag slowly to rake, outline a stone, or plant grass. While raking, use Volume Up/Down to turn the rake, or align it with two fingers. Your garden saves automatically.")
         val garden = ZenGardenView(this)
+        gardenView = garden
         val toolRow = LinearLayout(this)
         toolRow.orientation = LinearLayout.HORIZONTAL
         toolRow.gravity = Gravity.CENTER_VERTICAL
@@ -399,9 +424,10 @@ class MainActivity : Activity() {
         content.addView(tools)
         val rakeOptions = button("Options", Runnable {
             val b = form()
-            val teeth = number(b, "Teeth (1–20)", garden.teeth)
-            val spacing = number(b, "Tooth spacing (2–15)", garden.spacing)
-            val angle = number(b, "Rake angle (0–180 degrees)", garden.angle)
+            val teeth = slider(b, "Teeth", 1, 20, garden.teeth)
+            val spacing = slider(b, "Tooth spacing", 2, 15, garden.spacing)
+            val angle = slider(b, "Rake angle (degrees)", 0, 180, garden.angle)
+            val strength = slider(b, "Strength (higher is darker)", 1, 10, garden.strength)
             val dialog = AlertDialog.Builder(this).setTitle("Rake options").setView(scroll(b))
                 .setNegativeButton("Cancel", null).setPositiveButton("Save", null).create()
             dialog.setOnShowListener(OnShowListener { d: DialogInterface? ->
@@ -409,9 +435,10 @@ class MainActivity : Activity() {
                     View.OnClickListener { v: View? ->
                         try {
                             garden.configure(
-                                read(teeth, 1, 20, "Teeth"),
-                                read(spacing, 2, 15, "Spacing"),
-                                read(angle, 0, 180, "Angle")
+                                teeth.progress,
+                                spacing.progress,
+                                angle.progress,
+                                strength.progress
                             )
                             dialog.dismiss()
                         } catch (e: Exception) {
@@ -623,6 +650,34 @@ class MainActivity : Activity() {
         e.setSingleLine(input != (InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE))
         box.addView(e)
         return e
+    }
+
+    private fun slider(
+        box: LinearLayout,
+        label: String,
+        minimum: Int,
+        maximum: Int,
+        value: Int
+    ): SeekBar {
+        val caption = text("$label: $value", 14, MUTED)
+        box.addView(caption)
+        val slider = SeekBar(this)
+        slider.max = maximum
+        slider.min = minimum
+        slider.progress = value.coerceIn(minimum, maximum)
+        slider.keyProgressIncrement = 1
+        slider.contentDescription = label
+        slider.minimumHeight = dp(48)
+        slider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                caption.text = "$label: $progress"
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar) {}
+        })
+        caption.text = "$label: ${slider.progress}"
+        box.addView(slider, LinearLayout.LayoutParams(-1, -2))
+        return slider
     }
 
     private fun number(box: LinearLayout, label: String?, value: Int): EditText {
