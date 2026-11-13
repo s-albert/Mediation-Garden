@@ -1386,10 +1386,12 @@ class MainActivity : Activity() {
         content.addView(actions, LinearLayout.LayoutParams(-1, -2))
         note("The system file picker can save to OneDrive, Google Drive, or another installed document provider. Background audio files must be selected again on a new device.")
         command("About Meditation Hub", Runnable {
-            message(
-                "Meditation Hub",
-                "Version 1.0.0"
-            )
+            AlertDialog.Builder(this)
+                .setTitle("Meditation Hub")
+                .setIcon(applicationInfo.icon)
+                .setMessage("Version 1.0.0")
+                .setPositiveButton("OK", null)
+                .show()
         })
     }
 
