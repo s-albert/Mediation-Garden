@@ -70,6 +70,7 @@ class MainActivity : Activity() {
     private var pause: Button? = null
     private var stop: Button? = null
     private var profilesCard: LinearLayout? = null
+    private var profileSpinner: Spinner? = null
     private var gardenView: ZenGardenView? = null
     private val gardenVolumeKeys = mutableSetOf<Int>()
     private var page: String? = "Timer"
@@ -125,14 +126,14 @@ class MainActivity : Activity() {
                 }
                 profilesCard?.visibility = if (s == null) View.VISIBLE else View.GONE
                 val sessionActive = s?.active() == true
-                pause!!.isEnabled = sessionActive
+                pause!!.isEnabled = true
                 stop!!.isEnabled = sessionActive
-                pause!!.alpha = if (sessionActive) 1f else 0.5f
+                pause!!.alpha = 1f
                 stop!!.alpha = if (sessionActive) 1f else 0.5f
-                val pauseLabel = if (s != null && s.state() == SessionEngine.State.PAUSED) "Resume" else "Pause"
+                val pauseLabel = if (!sessionActive) "Start" else if (s.state() == SessionEngine.State.PAUSED) "Resume" else "Pause"
                 if (pause!!.text != pauseLabel) {
                     pause!!.text = pauseLabel
-                    setButtonIcon(pause!!, if (pauseLabel == "Resume") R.drawable.ic_play else R.drawable.ic_pause)
+                    setButtonIcon(pause!!, if (pauseLabel == "Pause") R.drawable.ic_pause else R.drawable.ic_play)
                 }
             }
             handler.postDelayed(this, 400)
@@ -246,6 +247,17 @@ class MainActivity : Activity() {
         button.setPaddingRelative(dp(16), button.paddingTop, dp(16), button.paddingBottom)
     }
 
+    private fun setNavButtonIcon(button: Button, iconRes: Int) {
+        val icon = getDrawable(iconRes)!!.mutate()
+        icon.setTintList(button.textColors)
+        icon.setBounds(0, 0, dp(20), dp(20))
+        button.setCompoundDrawablesRelative(null, icon, null, null)
+        button.compoundDrawablePadding = dp(2)
+        button.setPadding(dp(2), dp(4), dp(2), dp(4))
+        button.textSize = 11f
+        button.isSingleLine = true
+    }
+
     private fun command(value: String?, action: Runnable): Button {
         val b = button(value, action)
         val params = LinearLayout.LayoutParams(-1, -2)
@@ -272,6 +284,7 @@ class MainActivity : Activity() {
         timer = null
         status = null
         profilesCard = null
+        profileSpinner = null
         gardenView = null
         root = LinearLayout(this)
         root.setOrientation(LinearLayout.VERTICAL)
@@ -296,34 +309,31 @@ class MainActivity : Activity() {
                 i
             }
         }
-        val brand = text("  Meditation Hub", 20, ACCENT)
-        brand.setPadding(dp(12), dp(14), dp(12), dp(10))
-        root.addView(brand)
-        val navScroll = HorizontalScrollView(this)
-        navScroll.setHorizontalScrollBarEnabled(false)
-        val nav = LinearLayout(this)
-        for (tab in arrayOf<String>(
-            "Timer",
-            "Profiles",
-            "Chants",
-            "Logbook",
-            "Zen Garden",
-            "Backup"
-        )) {
-            val b = button(tab, Runnable { show(tab) })
-            if (tab == name) {
-                b.setTextColor(BG)
-                b.setBackground(panel(ACCENT))
-            } else {
-                b.setTextColor(MUTED)
-                b.setBackground(panel(CARD))
-            }
-            val lp = LinearLayout.LayoutParams(-2, -2)
-            lp.setMargins(dp(4), dp(2), dp(4), dp(2))
-            nav.addView(b, lp)
+        val header = LinearLayout(this)
+        header.orientation = LinearLayout.HORIZONTAL
+        header.gravity = Gravity.CENTER_VERTICAL
+        header.setPadding(dp(12), dp(8), dp(12), dp(8))
+
+        val brand = text("Meditation Hub", 20, ACCENT)
+        brand.setTypeface(null, Typeface.BOLD)
+        val brandParams = LinearLayout.LayoutParams(0, -2, 1f)
+        header.addView(brand, brandParams)
+
+        val backupBtn = button("Backup", Runnable { show("Backup") })
+        if (name == "Backup") {
+            backupBtn.setTextColor(ACCENT)
+            backupBtn.setBackground(panel(CARD))
+        } else {
+            backupBtn.setTextColor(MUTED)
+            backupBtn.setBackground(null)
         }
-        navScroll.addView(nav)
-        root.addView(navScroll)
+        backupBtn.setPadding(dp(10), dp(4), dp(10), dp(4))
+        backupBtn.setMinHeight(0)
+        backupBtn.setMinimumHeight(0)
+        setButtonIcon(backupBtn, R.drawable.ic_export)
+        header.addView(backupBtn)
+        root.addView(header)
+
         val scroll = ScrollView(this)
         scroll.setFillViewport(true)
         content = LinearLayout(this)
@@ -331,6 +341,36 @@ class MainActivity : Activity() {
         content.setPadding(dp(20), dp(10), dp(20), dp(30))
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        val nav = LinearLayout(this)
+        nav.orientation = LinearLayout.HORIZONTAL
+        nav.setPadding(dp(2), dp(4), dp(2), dp(4))
+
+        val tabs = arrayOf("Timer", "Profiles", "Chants", "Logbook", "Zen Garden")
+        val icons = intArrayOf(
+            R.drawable.ic_meditation,
+            R.drawable.ic_tune,
+            R.drawable.ic_read,
+            R.drawable.ic_sequence,
+            R.drawable.ic_edit
+        )
+
+        for (i in tabs.indices) {
+            val tab = tabs[i]
+            val b = button(tab, Runnable { show(tab) })
+            setNavButtonIcon(b, icons[i])
+            if (tab == name) {
+                b.setTextColor(BG)
+                b.setBackground(panel(ACCENT))
+            } else {
+                b.setTextColor(MUTED)
+                b.setBackground(panel(CARD))
+            }
+            val lp = LinearLayout.LayoutParams(0, -2, 1f)
+            lp.setMargins(dp(1), dp(2), dp(1), dp(2))
+            nav.addView(b, lp)
+        }
+        root.addView(nav)
         setContentView(root)
         root.requestApplyInsets()
         try {
@@ -368,7 +408,7 @@ class MainActivity : Activity() {
     }
 
     private fun zenGarden() {
-        title("Zen Garden")
+        title("Little Zen Garden")
         note("Drag slowly to rake, outline a stone, or plant grass. While raking, use Volume Up/Down to turn the rake, or align it with two fingers. Your garden saves automatically.")
         val garden = ZenGardenView(this)
         gardenView = garden
@@ -486,7 +526,21 @@ class MainActivity : Activity() {
         timer!!.setGravity(Gravity.CENTER)
         box.addView(timer)
         val controls = LinearLayout(this)
-        pause = button("Pause", Runnable { control(MeditationService.PAUSE) })
+        pause = button("Start", Runnable {
+            val s = MeditationService.current
+            if (s == null || !s.active()) {
+                val list = store.profiles()
+                if (list.isEmpty()) {
+                    toast("Create a profile in Profiles first.")
+                } else {
+                    val idx = profileSpinner?.selectedItemPosition ?: 0
+                    val selectedIndex = if (idx in list.indices) idx else 0
+                    start(mutableListOf<Profile>(list[selectedIndex]))
+                }
+            } else {
+                control(MeditationService.PAUSE)
+            }
+        })
         stop = button("Stop & Save", Runnable {
             AlertDialog.Builder(this).setTitle("End this practice?")
                 .setMessage("Time already meditated will be saved to your logbook.")
@@ -498,12 +552,14 @@ class MainActivity : Activity() {
                         )
                     }).show()
         })
-        setButtonIcon(pause!!, R.drawable.ic_pause)
-        setButtonIcon(stop!!, R.drawable.ic_stop)
         val sessionActive = MeditationService.current?.active() == true
-        pause!!.isEnabled = sessionActive
+        val pauseLabel = if (!sessionActive) "Start" else if (MeditationService.current?.state() == SessionEngine.State.PAUSED) "Resume" else "Pause"
+        pause!!.text = pauseLabel
+        setButtonIcon(pause!!, if (pauseLabel == "Pause") R.drawable.ic_pause else R.drawable.ic_play)
+        setButtonIcon(stop!!, R.drawable.ic_stop)
+        pause!!.isEnabled = true
         stop!!.isEnabled = sessionActive
-        pause!!.alpha = if (sessionActive) 1f else 0.5f
+        pause!!.alpha = 1f
         stop!!.alpha = if (sessionActive) 1f else 0.5f
         val pauseParams = LinearLayout.LayoutParams(0, -2, 1f)
         pauseParams.setMargins(0, 0, dp(4), 0)
@@ -516,18 +572,13 @@ class MainActivity : Activity() {
         val profilesCard = card()
         this.profilesCard = profilesCard
         profilesCard.visibility = if (MeditationService.current == null) View.VISIBLE else View.GONE
-        profilesCard.addView(text("Start Meditation Profile", 18, INK))
+        profilesCard.addView(text("Select Meditation Profile", 18, INK))
         val list = store.profiles()
-        if (list.isEmpty()) profilesCard.addView(text("Create your first profile in Profiles.", 15, MUTED))
-        for (p in list) {
-            val profileButton = button(
-                p.name + "  ·  " + description(p),
-                Runnable { start(mutableListOf<Profile>(p)) }
-            )
-            setButtonIcon(profileButton, R.drawable.ic_play)
-            val params = LinearLayout.LayoutParams(-1, -2)
-            params.setMargins(0, dp(6), 0, dp(6))
-            profilesCard.addView(profileButton, params)
+        if (list.isEmpty()) {
+            profilesCard.addView(text("Create your first profile in Profiles.", 15, MUTED))
+        } else {
+            val profileNames = list.map { p -> p.name + "  ·  " + description(p) }.toTypedArray()
+            profileSpinner = select(profilesCard, "Profile", profileNames, 0)
         }
         val sequenceButton = button("Build / Start a Sequence", Runnable { this.sequence() })
         setButtonIcon(sequenceButton, R.drawable.ic_sequence)
@@ -563,7 +614,6 @@ class MainActivity : Activity() {
             }
             row!!.addView(btn, lp)
         }
-        note("Sessions keep running when the screen locks. Pause or end them from the ongoing notification.")
     }
 
     private fun triggerSound(sound: Int) {
