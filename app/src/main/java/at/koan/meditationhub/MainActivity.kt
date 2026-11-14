@@ -1394,7 +1394,7 @@ class MainActivity : Activity() {
     }
 
     private fun backup() {
-        title("Keep your Practice Settings")
+        title("Keep your practice settings")
         note("Export profiles, chants and your logbook as one JSON backup file. Restore merges adds the backup but keeps existing entries.")
         val exportBackup = button(
             "Export Backup",
