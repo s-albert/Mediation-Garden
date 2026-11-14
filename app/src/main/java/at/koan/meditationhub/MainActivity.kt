@@ -408,8 +408,8 @@ class MainActivity : Activity() {
     }
 
     private fun zenGarden() {
-        title("Little Zen Garden")
-        note("Drag slowly to rake, outline a stone, or plant grass. While raking, use Volume Up/Down to turn the rake, or align it with two fingers. Your garden saves automatically.")
+        //title("Little Zen Garden")
+        note("Drag slowly to rake your little Zen Garden, outline a stone, or plant grass. While raking, use Volume Up/Down to turn the rake, or align it with two fingers. Your garden saves automatically.")
         val garden = ZenGardenView(this)
         gardenView = garden
         val toolRow = LinearLayout(this)
@@ -639,7 +639,7 @@ class MainActivity : Activity() {
     }
 
     private fun profiles() {
-        title("Customize your Procedure")
+        // title("Customize your Procedure")
         note("Create a profile of each kind of your meditation")
         val newProfile = command("New Profile...", Runnable { editProfile(Profile(), true) })
         setButtonIcon(newProfile, R.drawable.ic_add)
@@ -1021,7 +1021,7 @@ class MainActivity : Activity() {
 
     @kotlin.Throws(JSONException::class)
     private fun chants() {
-        title("Words for your practice")
+        // title("Words for your practice")
         note("Write chants or import (UTF-8) text files")
         val actions = LinearLayout(this)
         actions.orientation = LinearLayout.HORIZONTAL
@@ -1176,7 +1176,7 @@ class MainActivity : Activity() {
 
     @kotlin.Throws(JSONException::class)
     private fun logs() {
-        title("Your practice, remembered")
+        note("Your practice, remembered:")
         val a = store.logs()
         var total: Long = 0
         var today: Long = 0
