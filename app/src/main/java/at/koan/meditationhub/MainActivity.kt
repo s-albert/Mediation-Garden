@@ -12,6 +12,7 @@ import android.content.DialogInterface
 import android.content.DialogInterface.OnShowListener
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.media.MediaPlayer
@@ -34,7 +35,9 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.DatePicker
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
@@ -489,24 +492,110 @@ class MainActivity : Activity() {
             dialog.show()
         })
         val rakeParams = LinearLayout.LayoutParams(0, -2, 1f)
-        rakeParams.setMargins(dp(4), 0, 0, 0)
+        rakeParams.setMargins(dp(4), 0, dp(4), 0)
         tools.addView(rakeOptions, rakeParams)
+
+        val ai3dBtn = button("3D", Runnable {})
+        val ai3dParams = LinearLayout.LayoutParams(0, -2, 1f)
+        ai3dParams.setMargins(dp(4), 0, 0, 0)
+        tools.addView(ai3dBtn, ai3dParams)
+
         for ((actionButton, iconRes) in listOf(
             undo to R.drawable.ic_undo,
             redo to R.drawable.ic_redo,
             newBtn to R.drawable.ic_add,
-            rakeOptions to R.drawable.ic_tune
+            rakeOptions to R.drawable.ic_tune,
+            ai3dBtn to R.drawable.ic_ai
         )) {
             val icon = getDrawable(iconRes)!!.mutate()
             icon.setTintList(actionButton.textColors)
             icon.setBounds(0, 0, dp(24), dp(24))
+            actionButton.contentDescription = if (actionButton === ai3dBtn) "Generate AI garden" else actionButton.text
+            actionButton.tooltipText = actionButton.contentDescription
+            actionButton.text = ""
+            actionButton.textSize = 0f
+            actionButton.includeFontPadding = false
+            actionButton.gravity = Gravity.CENTER
             actionButton.setCompoundDrawablesRelative(null, icon, null, null)
-            actionButton.compoundDrawablePadding = dp(4)
+            actionButton.compoundDrawablePadding = 0
             actionButton.setPaddingRelative(dp(8), dp(8), dp(8), dp(8))
         }
+
+        val gardenContainer = FrameLayout(this)
         val gardenParams = LinearLayout.LayoutParams(-1, dp(480))
         gardenParams.topMargin = dp(12)
-        content.addView(garden, gardenParams)
+
+        val imageView3d = ImageView(this)
+        imageView3d.scaleType = ImageView.ScaleType.FIT_CENTER
+        imageView3d.visibility = View.GONE
+
+        val backToCanvasBtn = button("Back to 2D Canvas", Runnable {
+            imageView3d.visibility = View.GONE
+            garden.visibility = View.VISIBLE
+        })
+        backToCanvasBtn.visibility = View.GONE
+
+        gardenContainer.addView(garden, FrameLayout.LayoutParams(-1, -1))
+        gardenContainer.addView(imageView3d, FrameLayout.LayoutParams(-1, -1))
+
+        val progressBar3d = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+        progressBar3d.isIndeterminate = true
+        progressBar3d.visibility = View.GONE
+
+        val progressParams = LinearLayout.LayoutParams(-1, dp(4))
+        progressParams.topMargin = dp(4)
+        content.addView(progressBar3d, progressParams)
+        content.addView(gardenContainer, gardenParams)
+
+        val backParams = LinearLayout.LayoutParams(-1, -2)
+        backParams.topMargin = dp(8)
+        content.addView(backToCanvasBtn, backParams)
+
+        ai3dBtn.setOnClickListener {
+            val secureStore = SecureKeyStore(this)
+            val apiKey = secureStore.getApiKey()
+            if (apiKey == null) {
+                toast("Set a Gemini API key in Backup first.")
+                return@setOnClickListener
+            }
+
+            val bitmap = garden.captureBitmap()
+            progressBar3d.visibility = View.VISIBLE
+            ai3dBtn.isEnabled = false
+            ai3dBtn.alpha = 0.5f
+
+            val client = GeminiApiClient()
+            client.generate3dGarden(
+                apiKey,
+                bitmap,
+                "Create a beautiful 3D zen garden picture based on the layout of the appended image",
+                object : GeminiApiClient.ImageCallback {
+                    override fun onSuccess(imageBitmap: Bitmap) {
+                        progressBar3d.visibility = View.GONE
+                        ai3dBtn.isEnabled = true
+                        ai3dBtn.alpha = 1f
+                        imageView3d.setImageBitmap(imageBitmap)
+                        imageView3d.setBackground(panel(CARD))
+                        garden.visibility = View.GONE
+                        imageView3d.visibility = View.VISIBLE
+                        backToCanvasBtn.visibility = View.VISIBLE
+                        toast("3D Zen Garden view ready!")
+                    }
+
+                    override fun onError(errorMessage: String) {
+                        progressBar3d.visibility = View.GONE
+                        ai3dBtn.isEnabled = true
+                        ai3dBtn.alpha = 1f
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle("AI garden error")
+                            .setMessage(errorMessage)
+                            .setPositiveButton("OK", null)
+                            .setCancelable(false)
+                            .show()
+                    }
+                }
+            )
+        }
     }
 
     private fun timer() {

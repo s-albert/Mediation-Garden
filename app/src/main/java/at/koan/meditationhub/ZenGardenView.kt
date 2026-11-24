@@ -135,6 +135,15 @@ class ZenGardenView(context: Context) : View(context) {
         changed = listener
     }
 
+    fun captureBitmap(): Bitmap {
+        val w = if (width > 0) width else 1000
+        val h = if (height > 0) height else 1000
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        draw(canvas)
+        return bitmap
+    }
+
     fun rotateRake(degrees: Int): Boolean {
         if (current?.optString("tool") != "Rake") return false
         val x = rakePreviewX
