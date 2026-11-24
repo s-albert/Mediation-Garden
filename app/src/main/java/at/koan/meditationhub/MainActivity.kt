@@ -1115,8 +1115,77 @@ class MainActivity : Activity() {
         )
         words.setMinLines(8)
         words.setGravity(Gravity.TOP)
+
+        val secureStore = SecureKeyStore(this)
+        val apiKey = secureStore.getApiKey()
+        var aiPromptField: EditText? = null
+        var aiButton: Button? = null
+        var progressBar: ProgressBar? = null
+
+        if (apiKey != null) {
+            aiPromptField = field(
+                b,
+                "AI Prompt (Modify chant text)",
+                "",
+                InputType.TYPE_CLASS_TEXT
+            )
+            aiPromptField.hint = "e.g., Make it serene, rewrite into 4 stanzas..."
+
+            progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+            progressBar.isIndeterminate = true
+            progressBar.visibility = View.GONE
+            b.addView(progressBar, LinearLayout.LayoutParams(-1, dp(8)))
+
+            aiButton = button("Modify with Gemini AI", Runnable {})
+            setButtonIcon(aiButton, R.drawable.ic_edit)
+            val aiParams = LinearLayout.LayoutParams(-1, -2)
+            aiParams.setMargins(0, dp(6), 0, dp(6))
+            b.addView(aiButton, aiParams)
+        }
+
         val d = AlertDialog.Builder(this).setTitle("Chant").setView(scroll(b))
             .setNegativeButton("Cancel", null).setPositiveButton("Save", null).create()
+
+        if (apiKey != null && aiButton != null && aiPromptField != null && progressBar != null) {
+            val promptInput = aiPromptField
+            val progressInd = progressBar
+            val aiBtn = aiButton
+            val client = GeminiApiClient()
+
+            aiBtn.setOnClickListener {
+                val promptText = promptInput.text.toString().trim()
+                if (promptText.isEmpty()) {
+                    toast("Enter an AI prompt first.")
+                    return@setOnClickListener
+                }
+                val currentText = words.text.toString()
+
+                progressInd.visibility = View.VISIBLE
+                aiBtn.isEnabled = false
+                aiBtn.alpha = 0.5f
+                d.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled = false
+
+                client.modifyText(apiKey, currentText, promptText, object : GeminiApiClient.Callback {
+                    override fun onSuccess(resultText: String) {
+                        progressInd.visibility = View.GONE
+                        aiBtn.isEnabled = true
+                        aiBtn.alpha = 1f
+                        d.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled = true
+                        words.setText(resultText)
+                        toast("Chant modified with AI.")
+                    }
+
+                    override fun onError(errorMessage: String) {
+                        progressInd.visibility = View.GONE
+                        aiBtn.isEnabled = true
+                        aiBtn.alpha = 1f
+                        d.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled = true
+                        toast(errorMessage)
+                    }
+                })
+            }
+        }
+
         d.setOnShowListener(OnShowListener { v: DialogInterface? ->
             d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(
                 View.OnClickListener { w: View? ->
@@ -1435,6 +1504,46 @@ class MainActivity : Activity() {
         }
         content.addView(actions, LinearLayout.LayoutParams(-1, -2))
         note("The system file picker can save to OneDrive, Google Drive, or another installed document provider. Background audio files must be selected again on a new device.")
+
+        val geminiCard = card()
+        geminiCard.addView(text("Gemini AI API Key", 18, INK))
+        val secureStore = SecureKeyStore(this)
+        val keyStatusText = text(
+            if (secureStore.hasApiKey()) "Configured: " + secureStore.getMaskedApiKey()
+            else "No Gemini API key configured",
+            15,
+            MUTED
+        )
+        geminiCard.addView(keyStatusText)
+
+        val geminiActions = LinearLayout(this)
+        geminiActions.orientation = LinearLayout.HORIZONTAL
+
+        val setKeyBtn = button(if (secureStore.hasApiKey()) "Change API Key" else "Set API Key", Runnable {
+            showSetApiKeyDialog(secureStore, keyStatusText)
+        })
+        setButtonIcon(setKeyBtn, R.drawable.ic_edit)
+
+        val removeKeyBtn = button("Remove Key", Runnable {
+            secureStore.removeApiKey()
+            keyStatusText.text = "No Gemini API key configured"
+            toast("Gemini API key removed.")
+            show("Backup")
+        })
+        setButtonIcon(removeKeyBtn, R.drawable.ic_delete)
+        removeKeyBtn.isEnabled = secureStore.hasApiKey()
+        removeKeyBtn.alpha = if (secureStore.hasApiKey()) 1f else 0.5f
+
+        val setParams = LinearLayout.LayoutParams(0, -2, 1f)
+        setParams.setMargins(0, dp(6), dp(4), dp(6))
+        geminiActions.addView(setKeyBtn, setParams)
+
+        val removeParams = LinearLayout.LayoutParams(0, -2, 1f)
+        removeParams.setMargins(dp(4), dp(6), 0, dp(6))
+        geminiActions.addView(removeKeyBtn, removeParams)
+
+        geminiCard.addView(geminiActions)
+
         command("About Meditation Hub", Runnable {
             AlertDialog.Builder(this)
                 .setTitle("Meditation Hub")
@@ -1443,6 +1552,35 @@ class MainActivity : Activity() {
                 .setPositiveButton("OK", null)
                 .show()
         })
+    }
+
+    private fun showSetApiKeyDialog(secureStore: SecureKeyStore, keyStatusText: TextView) {
+        val form = form()
+        val keyField = field(form, "Gemini API Key", "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Set Gemini API Key")
+            .setView(scroll(form))
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save", null)
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val input = keyField.text.toString()
+                try {
+                    secureStore.saveApiKey(input)
+                    keyStatusText.text = "Configured: " + secureStore.getMaskedApiKey()
+                    toast("Gemini API key saved securely.")
+                    dialog.dismiss()
+                    show("Backup")
+                } catch (e: IllegalArgumentException) {
+                    toast(e.message ?: "Invalid API key")
+                } catch (e: Exception) {
+                    toast("Could not save API key securely: " + e.message)
+                }
+            }
+        }
+        dialog.show()
     }
 
     private fun createDocument(request: Int, mime: String?, name: String?) {
