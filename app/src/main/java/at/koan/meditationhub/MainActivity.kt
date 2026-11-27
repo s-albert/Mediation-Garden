@@ -40,6 +40,8 @@ import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Spinner
@@ -539,12 +541,16 @@ class MainActivity : Activity() {
         gardenContainer.addView(imageView3d, FrameLayout.LayoutParams(-1, -1))
 
         val progressBar3d = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+        progressBar3d.max = 100
         progressBar3d.isIndeterminate = true
         progressBar3d.visibility = View.GONE
+        val progressText3d = text("Generating image...", 12, MUTED)
+        progressText3d.visibility = View.GONE
 
         val progressParams = LinearLayout.LayoutParams(-1, dp(4))
         progressParams.topMargin = dp(4)
         content.addView(progressBar3d, progressParams)
+        content.addView(progressText3d, LinearLayout.LayoutParams(-1, -2))
         content.addView(gardenContainer, gardenParams)
 
         val backParams = LinearLayout.LayoutParams(-1, -2)
@@ -553,25 +559,36 @@ class MainActivity : Activity() {
 
         ai3dBtn.setOnClickListener {
             val secureStore = SecureKeyStore(this)
-            val apiKey = secureStore.getApiKey()
+            val provider = secureStore.getSelectedProvider()
+            val apiKey = secureStore.getActiveApiKey()
+            val providerName = if (provider == SecureKeyStore.PROVIDER_OPENAI) "OpenAI" else "Gemini"
             if (apiKey == null) {
-                toast("Set a Gemini API key in Backup first.")
+                toast("Set an $providerName API key in Backup first.")
                 return@setOnClickListener
             }
 
             val bitmap = garden.captureBitmap()
             progressBar3d.visibility = View.VISIBLE
+            progressText3d.visibility = View.VISIBLE
+            progressText3d.text = "Generating image..."
             ai3dBtn.isEnabled = false
             ai3dBtn.alpha = 0.5f
 
-            val client = GeminiApiClient()
+            val client = AiApiClient(provider)
             client.generate3dGarden(
                 apiKey,
                 bitmap,
-                "Create a beautiful 3D zen garden picture based on the layout of the appended image",
-                object : GeminiApiClient.ImageCallback {
+                "Create a beautiful 3D zen garden view based on the layout of the attached image",
+                object : AiApiClient.ImageCallback {
+                    override fun onProgress(percent: Int) {
+                        progressBar3d.isIndeterminate = false
+                        progressBar3d.progress = percent.coerceIn(0, 100)
+                        progressText3d.text = "Generating image... $percent% (estimated)"
+                    }
+
                     override fun onSuccess(imageBitmap: Bitmap) {
                         progressBar3d.visibility = View.GONE
+                        progressText3d.visibility = View.GONE
                         ai3dBtn.isEnabled = true
                         ai3dBtn.alpha = 1f
                         imageView3d.setImageBitmap(imageBitmap)
@@ -584,6 +601,7 @@ class MainActivity : Activity() {
 
                     override fun onError(errorMessage: String) {
                         progressBar3d.visibility = View.GONE
+                        progressText3d.visibility = View.GONE
                         ai3dBtn.isEnabled = true
                         ai3dBtn.alpha = 1f
                         AlertDialog.Builder(this@MainActivity)
@@ -1206,7 +1224,9 @@ class MainActivity : Activity() {
         words.setGravity(Gravity.TOP)
 
         val secureStore = SecureKeyStore(this)
-        val apiKey = secureStore.getApiKey()
+        val apiKey = secureStore.getActiveApiKey()
+        val provider = secureStore.getSelectedProvider()
+        val providerName = if (provider == SecureKeyStore.PROVIDER_OPENAI) "OpenAI" else "Gemini"
         var aiPromptField: EditText? = null
         var aiButton: Button? = null
         var progressBar: ProgressBar? = null
@@ -1225,7 +1245,7 @@ class MainActivity : Activity() {
             progressBar.visibility = View.GONE
             b.addView(progressBar, LinearLayout.LayoutParams(-1, dp(8)))
 
-            aiButton = button("Modify with Gemini AI", Runnable {})
+            aiButton = button("Modify with $providerName AI", Runnable {})
             setButtonIcon(aiButton, R.drawable.ic_edit)
             val aiParams = LinearLayout.LayoutParams(-1, -2)
             aiParams.setMargins(0, dp(6), 0, dp(6))
@@ -1239,7 +1259,7 @@ class MainActivity : Activity() {
             val promptInput = aiPromptField
             val progressInd = progressBar
             val aiBtn = aiButton
-            val client = GeminiApiClient()
+            val client = AiApiClient(provider)
 
             aiBtn.setOnClickListener {
                 val promptText = promptInput.text.toString().trim()
@@ -1254,7 +1274,7 @@ class MainActivity : Activity() {
                 aiBtn.alpha = 0.5f
                 d.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled = false
 
-                client.modifyText(apiKey, currentText, promptText, object : GeminiApiClient.Callback {
+                client.modifyText(apiKey, currentText, promptText, object : AiApiClient.Callback {
                     override fun onSuccess(resultText: String) {
                         progressInd.visibility = View.GONE
                         aiBtn.isEnabled = true
@@ -1594,44 +1614,101 @@ class MainActivity : Activity() {
         content.addView(actions, LinearLayout.LayoutParams(-1, -2))
         note("The system file picker can save to OneDrive, Google Drive, or another installed document provider. Background audio files must be selected again on a new device.")
 
-        val geminiCard = card()
-        geminiCard.addView(text("Gemini AI API Key", 18, INK))
+        val aiCard = card()
+        aiCard.addView(text("AI Provider & API Keys", 18, INK))
+
         val secureStore = SecureKeyStore(this)
-        val keyStatusText = text(
-            if (secureStore.hasApiKey()) "Configured: " + secureStore.getMaskedApiKey()
+        val selectedProvider = secureStore.getSelectedProvider()
+
+        val providerGroup = RadioGroup(this)
+        providerGroup.orientation = RadioGroup.HORIZONTAL
+
+        val geminiRadio = RadioButton(this).apply {
+            text = "Gemini AI"
+            isChecked = selectedProvider == SecureKeyStore.PROVIDER_GEMINI
+            setPadding(0, 0, dp(16), 0)
+        }
+        val openAiRadio = RadioButton(this).apply {
+            text = "OpenAI"
+            isChecked = selectedProvider == SecureKeyStore.PROVIDER_OPENAI
+        }
+        providerGroup.addView(geminiRadio)
+        providerGroup.addView(openAiRadio)
+        aiCard.addView(providerGroup, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(6), 0, dp(8)) })
+
+        providerGroup.setOnCheckedChangeListener { _, checkedId ->
+            val newProvider = if (checkedId == openAiRadio.id) SecureKeyStore.PROVIDER_OPENAI else SecureKeyStore.PROVIDER_GEMINI
+            secureStore.setSelectedProvider(newProvider)
+            val name = if (newProvider == SecureKeyStore.PROVIDER_OPENAI) "OpenAI" else "Gemini AI"
+            toast("Active AI Provider: $name")
+        }
+
+        // 1. Gemini Section
+        aiCard.addView(text("Gemini API Key", 15, INK))
+        val geminiKeyStatusText = text(
+            if (secureStore.hasApiKey(SecureKeyStore.PROVIDER_GEMINI)) "Configured: " + secureStore.getMaskedApiKey(SecureKeyStore.PROVIDER_GEMINI)
             else "No Gemini API key configured",
-            15,
+            14,
             MUTED
         )
-        geminiCard.addView(keyStatusText)
+        aiCard.addView(geminiKeyStatusText)
 
         val geminiActions = LinearLayout(this)
         geminiActions.orientation = LinearLayout.HORIZONTAL
 
-        val setKeyBtn = button(if (secureStore.hasApiKey()) "Change API Key" else "Set API Key", Runnable {
-            showSetApiKeyDialog(secureStore, keyStatusText)
+        val setGeminiKeyBtn = button(if (secureStore.hasApiKey(SecureKeyStore.PROVIDER_GEMINI)) "Change Gemini Key" else "Set Gemini Key", Runnable {
+            showSetApiKeyDialog(secureStore, SecureKeyStore.PROVIDER_GEMINI, geminiKeyStatusText)
         })
-        setButtonIcon(setKeyBtn, R.drawable.ic_edit)
+        setButtonIcon(setGeminiKeyBtn, R.drawable.ic_edit)
 
-        val removeKeyBtn = button("Remove Key", Runnable {
-            secureStore.removeApiKey()
-            keyStatusText.text = "No Gemini API key configured"
+        val removeGeminiKeyBtn = button("Remove Gemini Key", Runnable {
+            secureStore.removeApiKey(SecureKeyStore.PROVIDER_GEMINI)
+            geminiKeyStatusText.text = "No Gemini API key configured"
             toast("Gemini API key removed.")
             show("Backup")
         })
-        setButtonIcon(removeKeyBtn, R.drawable.ic_delete)
-        removeKeyBtn.isEnabled = secureStore.hasApiKey()
-        removeKeyBtn.alpha = if (secureStore.hasApiKey()) 1f else 0.5f
+        setButtonIcon(removeGeminiKeyBtn, R.drawable.ic_delete)
+        removeGeminiKeyBtn.isEnabled = secureStore.hasApiKey(SecureKeyStore.PROVIDER_GEMINI)
+        removeGeminiKeyBtn.alpha = if (secureStore.hasApiKey(SecureKeyStore.PROVIDER_GEMINI)) 1f else 0.5f
 
-        val setParams = LinearLayout.LayoutParams(0, -2, 1f)
-        setParams.setMargins(0, dp(6), dp(4), dp(6))
-        geminiActions.addView(setKeyBtn, setParams)
+        geminiActions.addView(setGeminiKeyBtn, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, dp(6), dp(4), dp(6)) })
+        geminiActions.addView(removeGeminiKeyBtn, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(4), dp(6), 0, dp(6)) })
+        aiCard.addView(geminiActions)
 
-        val removeParams = LinearLayout.LayoutParams(0, -2, 1f)
-        removeParams.setMargins(dp(4), dp(6), 0, dp(6))
-        geminiActions.addView(removeKeyBtn, removeParams)
+        // 2. OpenAI Section
+        val openAiTitle = text("OpenAI API Key", 15, INK)
+        openAiTitle.setPadding(0, dp(8), 0, 0)
+        aiCard.addView(openAiTitle)
 
-        geminiCard.addView(geminiActions)
+        val openAiKeyStatusText = text(
+            if (secureStore.hasApiKey(SecureKeyStore.PROVIDER_OPENAI)) "Configured: " + secureStore.getMaskedApiKey(SecureKeyStore.PROVIDER_OPENAI)
+            else "No OpenAI API key configured",
+            14,
+            MUTED
+        )
+        aiCard.addView(openAiKeyStatusText)
+
+        val openAiActions = LinearLayout(this)
+        openAiActions.orientation = LinearLayout.HORIZONTAL
+
+        val setOpenAiKeyBtn = button(if (secureStore.hasApiKey(SecureKeyStore.PROVIDER_OPENAI)) "Change OpenAI Key" else "Set OpenAI Key", Runnable {
+            showSetApiKeyDialog(secureStore, SecureKeyStore.PROVIDER_OPENAI, openAiKeyStatusText)
+        })
+        setButtonIcon(setOpenAiKeyBtn, R.drawable.ic_edit)
+
+        val removeOpenAiKeyBtn = button("Remove OpenAI Key", Runnable {
+            secureStore.removeApiKey(SecureKeyStore.PROVIDER_OPENAI)
+            openAiKeyStatusText.text = "No OpenAI API key configured"
+            toast("OpenAI API key removed.")
+            show("Backup")
+        })
+        setButtonIcon(removeOpenAiKeyBtn, R.drawable.ic_delete)
+        removeOpenAiKeyBtn.isEnabled = secureStore.hasApiKey(SecureKeyStore.PROVIDER_OPENAI)
+        removeOpenAiKeyBtn.alpha = if (secureStore.hasApiKey(SecureKeyStore.PROVIDER_OPENAI)) 1f else 0.5f
+
+        openAiActions.addView(setOpenAiKeyBtn, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, dp(6), dp(4), dp(6)) })
+        openAiActions.addView(removeOpenAiKeyBtn, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(4), dp(6), 0, dp(6)) })
+        aiCard.addView(openAiActions)
 
         command("About Meditation Hub", Runnable {
             AlertDialog.Builder(this)
@@ -1643,11 +1720,12 @@ class MainActivity : Activity() {
         })
     }
 
-    private fun showSetApiKeyDialog(secureStore: SecureKeyStore, keyStatusText: TextView) {
+    private fun showSetApiKeyDialog(secureStore: SecureKeyStore, provider: String, keyStatusText: TextView) {
+        val providerName = if (provider == SecureKeyStore.PROVIDER_OPENAI) "OpenAI" else "Gemini"
         val form = form()
-        val keyField = field(form, "Gemini API Key", "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        val keyField = field(form, "$providerName API Key", "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
         val dialog = AlertDialog.Builder(this)
-            .setTitle("Set Gemini API Key")
+            .setTitle("Set $providerName API Key")
             .setView(scroll(form))
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Save", null)
@@ -1657,9 +1735,9 @@ class MainActivity : Activity() {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val input = keyField.text.toString()
                 try {
-                    secureStore.saveApiKey(input)
-                    keyStatusText.text = "Configured: " + secureStore.getMaskedApiKey()
-                    toast("Gemini API key saved securely.")
+                    secureStore.saveApiKey(provider, input)
+                    keyStatusText.text = "Configured: " + secureStore.getMaskedApiKey(provider)
+                    toast("$providerName API key saved securely.")
                     dialog.dismiss()
                     show("Backup")
                 } catch (e: IllegalArgumentException) {

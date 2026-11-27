@@ -17,7 +17,7 @@ import java.util.concurrent.Executors
 
 class GeminiApiClient {
     private val executor = Executors.newSingleThreadExecutor()
-    private val mainHandler = Handler(Looper.getMainLooper())
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
     interface Callback {
         fun onSuccess(resultText: String)
@@ -41,7 +41,7 @@ class GeminiApiClient {
                     }
                 }
 
-                val modelNames = discoverModels(apiKey)
+                val modelNames = discoverModels(apiKey, isImageRequest = false)
                 var responseText: String? = null
                 var lastError: String? = null
 
@@ -53,6 +53,9 @@ class GeminiApiClient {
                         }
                     } catch (e: GeminiException) {
                         lastError = e.message
+                        if (e.isFatal) {
+                            break
+                        }
                     }
                 }
 
@@ -81,18 +84,19 @@ class GeminiApiClient {
                 inputBitmap.compress(Bitmap.CompressFormat.PNG, 90, outputStream)
                 val base64Image = Base64.encodeToString(outputStream.toByteArray(), Base64.NO_WRAP)
 
-                val modelNames = discoverModels(apiKey)
+                val modelNames = discoverModels(apiKey, isImageRequest = true)
                 var resultBitmap: Bitmap? = null
                 var lastError: String? = null
 
                 for (model in modelNames) {
                     try {
                         resultBitmap = callGeminiImage(model, apiKey, prompt, base64Image)
-                        if (resultBitmap != null) {
-                            break
-                        }
+                        break
                     } catch (e: GeminiException) {
                         lastError = e.message
+                        if (e.isFatal) {
+                            break
+                        }
                     }
                 }
 
@@ -114,15 +118,15 @@ class GeminiApiClient {
         }
     }
 
-    private fun discoverModels(apiKey: String): List<String> {
+    internal fun discoverModels(apiKey: String, isImageRequest: Boolean): List<String> {
         val discovered = mutableListOf<String>()
         try {
             val url = URL("https://generativelanguage.googleapis.com/v1beta/models?key=$apiKey")
             val conn = url.openConnection() as HttpURLConnection
             conn.requestMethod = "GET"
             conn.setRequestProperty("x-goog-api-key", apiKey)
-            conn.connectTimeout = 15000
-            conn.readTimeout = 15000
+            conn.connectTimeout = 5000
+            conn.readTimeout = 5000
             if (conn.responseCode in 200..299) {
                 val reader = BufferedReader(InputStreamReader(conn.inputStream, "UTF-8"))
                 val sb = StringBuilder()
@@ -138,6 +142,7 @@ class GeminiApiClient {
                         val m = modelsArray.getJSONObject(i)
                         val rawName = m.optString("name", "")
                         val name = if (rawName.startsWith("models/")) rawName.substring(7) else rawName
+                        val lowerName = name.lowercase()
                         val methods = m.optJSONArray("supportedGenerationMethods")
                         var supportsGenerate = false
                         if (methods != null) {
@@ -150,7 +155,15 @@ class GeminiApiClient {
                             }
                         }
                         if (supportsGenerate && name.isNotBlank()) {
-                            discovered.add(name)
+                            if (isImageRequest) {
+                                if (lowerName.contains("imagen") || lowerName.contains("gemini-2") || lowerName.contains("gemini-1.5")) {
+                                    discovered.add(name)
+                                }
+                            } else {
+                                if (lowerName.contains("gemini") && !lowerName.contains("imagen")) {
+                                    discovered.add(name)
+                                }
+                            }
                         }
                     }
                 }
@@ -159,26 +172,43 @@ class GeminiApiClient {
         }
 
         discovered.sortWith { a, b ->
-            val scoreA = modelScore(a)
-            val scoreB = modelScore(b)
+            val scoreA = modelScore(a, isImageRequest)
+            val scoreB = modelScore(b, isImageRequest)
             scoreB.compareTo(scoreA)
         }
 
         if (discovered.isEmpty()) {
-            return listOf("gemini-2.0-flash-exp", "gemini-1.5-flash", "imagen-3.0-generate-002", "gemini-1.5-flash-latest")
+            return if (isImageRequest) {
+                listOf("imagen-3.0-generate-002", "imagen-3.0-fast-generate-001", "gemini-2.0-flash")
+            } else {
+                listOf("gemini-2.0-flash", "gemini-1.5-flash", "gemini-1.5-pro")
+            }
         }
-        return discovered
+        return discovered.take(4)
     }
 
-    private fun modelScore(name: String): Int {
+    internal fun modelScore(name: String, isImageRequest: Boolean): Int {
         var score = 0
         val lower = name.lowercase()
-        if (lower.contains("imagen")) score += 200
-        if (lower.contains("flash")) score += 100
-        if (lower.contains("2.0")) score += 50
-        if (lower.contains("1.5")) score += 30
-        if (lower.contains("exp") || lower.contains("latest")) score += 10
-        if (lower.contains("pro")) score += 5
+        if (isImageRequest) {
+            if (lower.contains("imagen")) score += 100
+            if (lower.contains("2.0")) score += 40
+            if (lower.contains("1.5")) score += 30
+            if (lower.contains("flash")) score += 20
+            if (lower.contains("fast")) score += 10
+            if (lower.contains("lite")) score -= 30
+            if (lower.contains("preview")) score -= 30
+            if (lower.contains("exp")) score -= 40
+        } else {
+            if (lower.contains("imagen")) return -500
+            if (lower.contains("2.0")) score += 50
+            if (lower.contains("1.5")) score += 40
+            if (lower.contains("flash")) score += 20
+            if (lower.contains("pro")) score += 10
+            if (lower.contains("lite")) score -= 30
+            if (lower.contains("preview")) score -= 30
+            if (lower.contains("exp")) score -= 40
+        }
         return score
     }
 
@@ -190,8 +220,8 @@ class GeminiApiClient {
         conn.requestMethod = "POST"
         conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8")
         conn.setRequestProperty("x-goog-api-key", apiKey)
-        conn.connectTimeout = 15000
-        conn.readTimeout = 30000
+        conn.connectTimeout = 8000
+        conn.readTimeout = 15000
         conn.doOutput = true
 
         val jsonBody = JSONObject().apply {
@@ -222,11 +252,11 @@ class GeminiApiClient {
             }
             throw GeminiException("AI returned no text content.")
         } else if (code == 401 || code == 403) {
-            throw GeminiException("Invalid or unauthorized Gemini API key.")
+            throw GeminiException("Invalid or unauthorized Gemini API key.", isFatal = true)
         } else if (code == 404) {
             throw GeminiException("Model $modelName not found (HTTP 404).")
         } else if (code == 429) {
-            throw GeminiException("Gemini quota/rate limit exceeded. Try again later.")
+            throw GeminiException("Gemini quota/rate limit exceeded. Try again later.", isFatal = true)
         } else if (code >= 500) {
             throw GeminiException("Gemini AI service temporarily unavailable.")
         } else {
@@ -236,18 +266,27 @@ class GeminiApiClient {
 
     @Throws(GeminiException::class)
     private fun callGeminiImage(modelName: String, apiKey: String, promptText: String, base64Image: String): Bitmap {
+        val isImagen = modelName.lowercase().startsWith("imagen")
+        if (isImagen) {
+            return executeImageRequest(modelName, apiKey, promptText, base64Image, useConfig = false)
+        }
         var lastErr: String? = null
+        var isFatalErr = false
         for (useConfig in listOf(true, false)) {
             try {
                 return executeImageRequest(modelName, apiKey, promptText, base64Image, useConfig)
             } catch (e: GeminiException) {
                 lastErr = e.message
+                if (e.isFatal) {
+                    isFatalErr = true
+                    break
+                }
                 if (e.message?.contains("404") == true) {
-                    throw e
+                    break
                 }
             }
         }
-        throw GeminiException(lastErr ?: "Failed to generate image with model $modelName")
+        throw GeminiException(lastErr ?: "Failed to generate image with model $modelName", isFatal = isFatalErr)
     }
 
     @Throws(GeminiException::class)
@@ -258,7 +297,7 @@ class GeminiApiClient {
         base64Image: String,
         useConfig: Boolean
     ): Bitmap {
-        val isImagen = modelName.startsWith("imagen")
+        val isImagen = modelName.lowercase().startsWith("imagen")
         val endpoint = if (isImagen) "predict" else "generateContent"
         val urlString = "https://generativelanguage.googleapis.com/v1beta/models/$modelName:$endpoint?key=$apiKey"
         val url = URL(urlString)
@@ -266,8 +305,8 @@ class GeminiApiClient {
         conn.requestMethod = "POST"
         conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8")
         conn.setRequestProperty("x-goog-api-key", apiKey)
-        conn.connectTimeout = 30000
-        conn.readTimeout = 60000
+        conn.connectTimeout = 10000
+        conn.readTimeout = 25000
         conn.doOutput = true
 
         val jsonBody = if (isImagen) {
@@ -323,11 +362,11 @@ class GeminiApiClient {
             }
             throw GeminiException("Model $modelName responded with text instead of a 3D picture.")
         } else if (code == 401 || code == 403) {
-            throw GeminiException("Invalid or unauthorized Gemini API key.")
+            throw GeminiException("Invalid or unauthorized Gemini API key.", isFatal = true)
         } else if (code == 404) {
             throw GeminiException("Model $modelName not found (HTTP 404).")
         } else if (code == 429) {
-            throw GeminiException("Gemini quota/rate limit exceeded. Try again later.")
+            throw GeminiException("Gemini quota/rate limit exceeded. Try again later.", isFatal = true)
         } else if (code >= 500) {
             throw GeminiException("Gemini AI service temporarily unavailable.")
         } else {
@@ -422,5 +461,5 @@ class GeminiApiClient {
         }
     }
 
-    class GeminiException(message: String) : Exception(message)
+    class GeminiException(message: String, val isFatal: Boolean = false) : Exception(message)
 }
