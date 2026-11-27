@@ -296,7 +296,7 @@ class OpenAiApiClient {
 
     companion object {
         private const val PROGRESS_UPDATE_MS = 500L
-        private const val IMAGE_PROGRESS_ESTIMATE_MS = 120_000L
+        private const val IMAGE_PROGRESS_ESTIMATE_MS = 30_000L
 
         fun parseOpenAiError(jsonString: String?): String? {
             if (jsonString.isNullOrBlank()) return null

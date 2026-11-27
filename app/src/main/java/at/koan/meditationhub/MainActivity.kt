@@ -13,6 +13,7 @@ import android.content.DialogInterface.OnShowListener
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.media.MediaPlayer
@@ -52,6 +53,8 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.charset.StandardCharsets
 import java.time.Instant
@@ -463,6 +466,7 @@ class MainActivity : Activity() {
         garden.setOnChanged(Runnable {
             undo.setEnabled(garden.canUndo())
             redo.setEnabled(garden.canRedo())
+            java.io.File(filesDir, "zen_garden_ai.png").delete()
         })
         undo.setEnabled(garden.canUndo())
         redo.setEnabled(garden.canRedo())
@@ -523,6 +527,8 @@ class MainActivity : Activity() {
             actionButton.setPaddingRelative(dp(8), dp(8), dp(8), dp(8))
         }
 
+        var currentAiImage: Bitmap? = null
+        val savedAiImageFile = java.io.File(filesDir, "zen_garden_ai.png")
         val gardenContainer = FrameLayout(this)
         val gardenParams = LinearLayout.LayoutParams(-1, dp(480))
         gardenParams.topMargin = dp(12)
@@ -531,11 +537,51 @@ class MainActivity : Activity() {
         imageView3d.scaleType = ImageView.ScaleType.FIT_CENTER
         imageView3d.visibility = View.GONE
 
-        val backToCanvasBtn = button("Back to 2D Canvas", Runnable {
+        val imageControls = LinearLayout(this)
+        imageControls.orientation = LinearLayout.HORIZONTAL
+        imageControls.gravity = Gravity.CENTER_VERTICAL
+        imageControls.visibility = View.GONE
+
+        val backToCanvasBtn = button("Back to 2D", Runnable {
             imageView3d.visibility = View.GONE
+            imageControls.visibility = View.GONE
+            tools.visibility = View.VISIBLE
             garden.visibility = View.VISIBLE
         })
-        backToCanvasBtn.visibility = View.GONE
+        val imageBackParams = LinearLayout.LayoutParams(0, -2, 1f)
+        imageBackParams.setMargins(0, dp(8), dp(4), 0)
+        imageControls.addView(backToCanvasBtn, imageBackParams)
+
+        val promptInput = EditText(this)
+        promptInput.hint = "Add to prompt"
+        promptInput.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        promptInput.setSingleLine(true)
+        val promptParams = LinearLayout.LayoutParams(0, -2, 3f)
+        promptParams.setMargins(dp(4), dp(8), dp(4), 0)
+        imageControls.addView(promptInput, promptParams)
+
+        val refineAiBtn = button("AI", Runnable {})
+        val refineParams = LinearLayout.LayoutParams(0, -2, 1f)
+        refineParams.setMargins(dp(4), dp(8), 0, 0)
+        imageControls.addView(refineAiBtn, refineParams)
+
+        for ((actionButton, iconRes, description) in listOf(
+            Triple(backToCanvasBtn, R.drawable.ic_arrow_back, "Back to 2D canvas"),
+            Triple(refineAiBtn, R.drawable.ic_ai, "Refine AI image")
+        )) {
+            val icon = getDrawable(iconRes)!!.mutate()
+            icon.setTintList(actionButton.textColors)
+            icon.setBounds(0, 0, dp(24), dp(24))
+            actionButton.contentDescription = description
+            actionButton.tooltipText = description
+            actionButton.text = ""
+            actionButton.textSize = 0f
+            actionButton.includeFontPadding = false
+            actionButton.gravity = Gravity.CENTER
+            actionButton.setCompoundDrawablesRelative(null, icon, null, null)
+            actionButton.compoundDrawablePadding = 0
+            actionButton.setPaddingRelative(dp(8), dp(8), dp(8), dp(8))
+        }
 
         gardenContainer.addView(garden, FrameLayout.LayoutParams(-1, -1))
         gardenContainer.addView(imageView3d, FrameLayout.LayoutParams(-1, -1))
@@ -553,66 +599,116 @@ class MainActivity : Activity() {
         content.addView(progressText3d, LinearLayout.LayoutParams(-1, -2))
         content.addView(gardenContainer, gardenParams)
 
-        val backParams = LinearLayout.LayoutParams(-1, -2)
-        backParams.topMargin = dp(8)
-        content.addView(backToCanvasBtn, backParams)
+        content.addView(imageControls, content.indexOfChild(tools))
 
-        ai3dBtn.setOnClickListener {
+        fun showAiImage(imageBitmap: Bitmap) {
+            currentAiImage = imageBitmap
+            try {
+                FileOutputStream(savedAiImageFile).use { output ->
+                    imageBitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+                }
+            } catch (_: IOException) {
+                toast("Could not save the generated image.")
+            }
+            imageView3d.setImageBitmap(imageBitmap)
+            imageView3d.setBackground(panel(CARD))
+            garden.visibility = View.GONE
+            imageView3d.visibility = View.VISIBLE
+            tools.visibility = View.GONE
+            imageControls.visibility = View.VISIBLE
+        }
+
+        fun loadSavedAiImage(): Bitmap? {
+            if (!savedAiImageFile.exists()) return null
+            return try {
+                FileInputStream(savedAiImageFile).use { BitmapFactory.decodeStream(it) }
+            } catch (_: IOException) {
+                null
+            }
+        }
+
+        fun requestAiImage(sourceBitmap: Bitmap, prompt: String, button: Button) {
             val secureStore = SecureKeyStore(this)
             val provider = secureStore.getSelectedProvider()
             val apiKey = secureStore.getActiveApiKey()
             val providerName = if (provider == SecureKeyStore.PROVIDER_OPENAI) "OpenAI" else "Gemini"
             if (apiKey == null) {
                 toast("Set an $providerName API key in Backup first.")
-                return@setOnClickListener
+                return
             }
 
-            val bitmap = garden.captureBitmap()
             progressBar3d.visibility = View.VISIBLE
             progressText3d.visibility = View.VISIBLE
             progressText3d.text = "Generating image..."
-            ai3dBtn.isEnabled = false
-            ai3dBtn.alpha = 0.5f
+            button.isEnabled = false
+            button.alpha = 0.5f
 
-            val client = AiApiClient(provider)
-            client.generate3dGarden(
+            AiApiClient(provider).generate3dGarden(
                 apiKey,
-                bitmap,
-                "Create a beautiful 3D zen garden view based on the layout of the attached image",
+                sourceBitmap,
+                "Create a beautiful 3D zen garden view based on the layout of the attached image. $prompt",
                 object : AiApiClient.ImageCallback {
                     override fun onProgress(percent: Int) {
-                        progressBar3d.isIndeterminate = false
-                        progressBar3d.progress = percent.coerceIn(0, 100)
-                        progressText3d.text = "Generating image... $percent% (estimated)"
+                        handler.post {
+                            progressBar3d.isIndeterminate = false
+                            progressBar3d.progress = percent.coerceIn(0, 100)
+                            progressText3d.text = "Generating image... $percent% (estimated)"
+                        }
                     }
 
                     override fun onSuccess(imageBitmap: Bitmap) {
-                        progressBar3d.visibility = View.GONE
-                        progressText3d.visibility = View.GONE
-                        ai3dBtn.isEnabled = true
-                        ai3dBtn.alpha = 1f
-                        imageView3d.setImageBitmap(imageBitmap)
-                        imageView3d.setBackground(panel(CARD))
-                        garden.visibility = View.GONE
-                        imageView3d.visibility = View.VISIBLE
-                        backToCanvasBtn.visibility = View.VISIBLE
-                        toast("3D Zen Garden view ready!")
+                        handler.post {
+                            progressBar3d.visibility = View.GONE
+                            progressText3d.visibility = View.GONE
+                            button.isEnabled = true
+                            button.alpha = 1f
+                            showAiImage(imageBitmap)
+                            promptInput.text.clear()
+                            toast("3D Zen Garden view ready!")
+                        }
                     }
 
                     override fun onError(errorMessage: String) {
-                        progressBar3d.visibility = View.GONE
-                        progressText3d.visibility = View.GONE
-                        ai3dBtn.isEnabled = true
-                        ai3dBtn.alpha = 1f
-                        AlertDialog.Builder(this@MainActivity)
-                            .setTitle("AI garden error")
-                            .setMessage(errorMessage)
-                            .setPositiveButton("OK", null)
-                            .setCancelable(false)
-                            .show()
+                        handler.post {
+                            progressBar3d.visibility = View.GONE
+                            progressText3d.visibility = View.GONE
+                            button.isEnabled = true
+                            button.alpha = 1f
+                            AlertDialog.Builder(this@MainActivity)
+                                .setTitle("AI garden error")
+                                .setMessage(errorMessage)
+                                .setPositiveButton("OK", null)
+                                .setCancelable(false)
+                                .show()
+                        }
                     }
                 }
             )
+        }
+
+        ai3dBtn.setOnClickListener {
+            val savedImage = loadSavedAiImage()
+            if (savedImage != null) {
+                showAiImage(savedImage)
+            } else {
+                requestAiImage(
+                    garden.captureBitmap(),
+                    "",
+                    ai3dBtn
+                )
+            }
+        }
+
+        refineAiBtn.setOnClickListener {
+            val sourceBitmap = currentAiImage
+            val refinement = promptInput.text.toString().trim()
+            if (sourceBitmap == null) {
+                toast("Generate an image first.")
+            } else if (refinement.isBlank()) {
+                toast("Enter an instruction for the AI image.")
+            } else {
+                requestAiImage(sourceBitmap, refinement, refineAiBtn)
+            }
         }
     }
 
