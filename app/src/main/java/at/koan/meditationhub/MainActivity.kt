@@ -12,6 +12,8 @@ import android.content.DialogInterface
 import android.content.DialogInterface.OnShowListener
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.media.MediaPlayer
@@ -34,9 +36,13 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.DatePicker
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Spinner
@@ -47,6 +53,8 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.charset.StandardCharsets
 import java.time.Instant
@@ -458,6 +466,7 @@ class MainActivity : Activity() {
         garden.setOnChanged(Runnable {
             undo.setEnabled(garden.canUndo())
             redo.setEnabled(garden.canRedo())
+            java.io.File(filesDir, "zen_garden_ai.png").delete()
         })
         undo.setEnabled(garden.canUndo())
         redo.setEnabled(garden.canRedo())
@@ -489,24 +498,218 @@ class MainActivity : Activity() {
             dialog.show()
         })
         val rakeParams = LinearLayout.LayoutParams(0, -2, 1f)
-        rakeParams.setMargins(dp(4), 0, 0, 0)
+        rakeParams.setMargins(dp(4), 0, dp(4), 0)
         tools.addView(rakeOptions, rakeParams)
+
+        val ai3dBtn = button("3D", Runnable {})
+        val ai3dParams = LinearLayout.LayoutParams(0, -2, 1f)
+        ai3dParams.setMargins(dp(4), 0, 0, 0)
+        tools.addView(ai3dBtn, ai3dParams)
+
         for ((actionButton, iconRes) in listOf(
             undo to R.drawable.ic_undo,
             redo to R.drawable.ic_redo,
             newBtn to R.drawable.ic_add,
-            rakeOptions to R.drawable.ic_tune
+            rakeOptions to R.drawable.ic_tune,
+            ai3dBtn to R.drawable.ic_ai
         )) {
             val icon = getDrawable(iconRes)!!.mutate()
             icon.setTintList(actionButton.textColors)
             icon.setBounds(0, 0, dp(24), dp(24))
+            actionButton.contentDescription = if (actionButton === ai3dBtn) "Generate AI garden" else actionButton.text
+            actionButton.tooltipText = actionButton.contentDescription
+            actionButton.text = ""
+            actionButton.textSize = 0f
+            actionButton.includeFontPadding = false
+            actionButton.gravity = Gravity.CENTER
             actionButton.setCompoundDrawablesRelative(null, icon, null, null)
-            actionButton.compoundDrawablePadding = dp(4)
+            actionButton.compoundDrawablePadding = 0
             actionButton.setPaddingRelative(dp(8), dp(8), dp(8), dp(8))
         }
+
+        var currentAiImage: Bitmap? = null
+        val savedAiImageFile = java.io.File(filesDir, "zen_garden_ai.png")
+        val gardenContainer = FrameLayout(this)
         val gardenParams = LinearLayout.LayoutParams(-1, dp(480))
         gardenParams.topMargin = dp(12)
-        content.addView(garden, gardenParams)
+
+        val imageView3d = ImageView(this)
+        imageView3d.scaleType = ImageView.ScaleType.FIT_CENTER
+        imageView3d.visibility = View.GONE
+
+        val imageControls = LinearLayout(this)
+        imageControls.orientation = LinearLayout.HORIZONTAL
+        imageControls.gravity = Gravity.CENTER_VERTICAL
+        imageControls.visibility = View.GONE
+
+        val backToCanvasBtn = button("Back to 2D", Runnable {
+            imageView3d.visibility = View.GONE
+            imageControls.visibility = View.GONE
+            tools.visibility = View.VISIBLE
+            garden.visibility = View.VISIBLE
+        })
+        val imageBackParams = LinearLayout.LayoutParams(0, -2, 1f)
+        imageBackParams.setMargins(0, dp(8), dp(4), 0)
+        imageControls.addView(backToCanvasBtn, imageBackParams)
+
+        val promptInput = EditText(this)
+        promptInput.hint = "Add to prompt"
+        promptInput.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        promptInput.setSingleLine(true)
+        val promptParams = LinearLayout.LayoutParams(0, -2, 3f)
+        promptParams.setMargins(dp(4), dp(8), dp(4), 0)
+        imageControls.addView(promptInput, promptParams)
+
+        val refineAiBtn = button("AI", Runnable {})
+        val refineParams = LinearLayout.LayoutParams(0, -2, 1f)
+        refineParams.setMargins(dp(4), dp(8), 0, 0)
+        imageControls.addView(refineAiBtn, refineParams)
+
+        for ((actionButton, iconRes, description) in listOf(
+            Triple(backToCanvasBtn, R.drawable.ic_arrow_back, "Back to 2D canvas"),
+            Triple(refineAiBtn, R.drawable.ic_ai, "Refine AI image")
+        )) {
+            val icon = getDrawable(iconRes)!!.mutate()
+            icon.setTintList(actionButton.textColors)
+            icon.setBounds(0, 0, dp(24), dp(24))
+            actionButton.contentDescription = description
+            actionButton.tooltipText = description
+            actionButton.text = ""
+            actionButton.textSize = 0f
+            actionButton.includeFontPadding = false
+            actionButton.gravity = Gravity.CENTER
+            actionButton.setCompoundDrawablesRelative(null, icon, null, null)
+            actionButton.compoundDrawablePadding = 0
+            actionButton.setPaddingRelative(dp(8), dp(8), dp(8), dp(8))
+        }
+
+        gardenContainer.addView(garden, FrameLayout.LayoutParams(-1, -1))
+        gardenContainer.addView(imageView3d, FrameLayout.LayoutParams(-1, -1))
+
+        val progressBar3d = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+        progressBar3d.max = 100
+        progressBar3d.isIndeterminate = true
+        progressBar3d.visibility = View.GONE
+        val progressText3d = text("Generating image...", 12, MUTED)
+        progressText3d.visibility = View.GONE
+
+        val progressParams = LinearLayout.LayoutParams(-1, dp(4))
+        progressParams.topMargin = dp(4)
+        content.addView(progressBar3d, progressParams)
+        content.addView(progressText3d, LinearLayout.LayoutParams(-1, -2))
+        content.addView(gardenContainer, gardenParams)
+
+        content.addView(imageControls, content.indexOfChild(tools))
+
+        fun showAiImage(imageBitmap: Bitmap) {
+            currentAiImage = imageBitmap
+            try {
+                FileOutputStream(savedAiImageFile).use { output ->
+                    imageBitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+                }
+            } catch (_: IOException) {
+                toast("Could not save the generated image.")
+            }
+            imageView3d.setImageBitmap(imageBitmap)
+            imageView3d.setBackground(panel(CARD))
+            garden.visibility = View.GONE
+            imageView3d.visibility = View.VISIBLE
+            tools.visibility = View.GONE
+            imageControls.visibility = View.VISIBLE
+        }
+
+        fun loadSavedAiImage(): Bitmap? {
+            if (!savedAiImageFile.exists()) return null
+            return try {
+                FileInputStream(savedAiImageFile).use { BitmapFactory.decodeStream(it) }
+            } catch (_: IOException) {
+                null
+            }
+        }
+
+        fun requestAiImage(sourceBitmap: Bitmap, prompt: String, button: Button) {
+            val secureStore = SecureKeyStore(this)
+            val provider = secureStore.getSelectedProvider()
+            val apiKey = secureStore.getActiveApiKey()
+            val providerName = if (provider == SecureKeyStore.PROVIDER_OPENAI) "OpenAI" else "Gemini"
+            if (apiKey == null) {
+                toast("Set an $providerName API key in Backup first.")
+                return
+            }
+
+            progressBar3d.visibility = View.VISIBLE
+            progressText3d.visibility = View.VISIBLE
+            progressText3d.text = "Generating image..."
+            button.isEnabled = false
+            button.alpha = 0.5f
+
+            AiApiClient(provider).generate3dGarden(
+                apiKey,
+                sourceBitmap,
+                "Create a beautiful 3D zen garden view based on the layout of the attached image. $prompt",
+                object : AiApiClient.ImageCallback {
+                    override fun onProgress(percent: Int) {
+                        handler.post {
+                            progressBar3d.isIndeterminate = false
+                            progressBar3d.progress = percent.coerceIn(0, 100)
+                            progressText3d.text = "Generating image... $percent% (estimated)"
+                        }
+                    }
+
+                    override fun onSuccess(imageBitmap: Bitmap) {
+                        handler.post {
+                            progressBar3d.visibility = View.GONE
+                            progressText3d.visibility = View.GONE
+                            button.isEnabled = true
+                            button.alpha = 1f
+                            showAiImage(imageBitmap)
+                            promptInput.text.clear()
+                            toast("3D Zen Garden view ready!")
+                        }
+                    }
+
+                    override fun onError(errorMessage: String) {
+                        handler.post {
+                            progressBar3d.visibility = View.GONE
+                            progressText3d.visibility = View.GONE
+                            button.isEnabled = true
+                            button.alpha = 1f
+                            AlertDialog.Builder(this@MainActivity)
+                                .setTitle("AI garden error")
+                                .setMessage(errorMessage)
+                                .setPositiveButton("OK", null)
+                                .setCancelable(false)
+                                .show()
+                        }
+                    }
+                }
+            )
+        }
+
+        ai3dBtn.setOnClickListener {
+            val savedImage = loadSavedAiImage()
+            if (savedImage != null) {
+                showAiImage(savedImage)
+            } else {
+                requestAiImage(
+                    garden.captureBitmap(),
+                    "",
+                    ai3dBtn
+                )
+            }
+        }
+
+        refineAiBtn.setOnClickListener {
+            val sourceBitmap = currentAiImage
+            val refinement = promptInput.text.toString().trim()
+            if (sourceBitmap == null) {
+                toast("Generate an image first.")
+            } else if (refinement.isBlank()) {
+                toast("Enter an instruction for the AI image.")
+            } else {
+                requestAiImage(sourceBitmap, refinement, refineAiBtn)
+            }
+        }
     }
 
     private fun timer() {
@@ -1115,8 +1318,79 @@ class MainActivity : Activity() {
         )
         words.setMinLines(8)
         words.setGravity(Gravity.TOP)
+
+        val secureStore = SecureKeyStore(this)
+        val apiKey = secureStore.getActiveApiKey()
+        val provider = secureStore.getSelectedProvider()
+        val providerName = if (provider == SecureKeyStore.PROVIDER_OPENAI) "OpenAI" else "Gemini"
+        var aiPromptField: EditText? = null
+        var aiButton: Button? = null
+        var progressBar: ProgressBar? = null
+
+        if (apiKey != null) {
+            aiPromptField = field(
+                b,
+                "AI Prompt (Modify chant text)",
+                "",
+                InputType.TYPE_CLASS_TEXT
+            )
+            aiPromptField.hint = "e.g., Make it serene, rewrite into 4 stanzas..."
+
+            progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+            progressBar.isIndeterminate = true
+            progressBar.visibility = View.GONE
+            b.addView(progressBar, LinearLayout.LayoutParams(-1, dp(8)))
+
+            aiButton = button("Modify with $providerName AI", Runnable {})
+            setButtonIcon(aiButton, R.drawable.ic_edit)
+            val aiParams = LinearLayout.LayoutParams(-1, -2)
+            aiParams.setMargins(0, dp(6), 0, dp(6))
+            b.addView(aiButton, aiParams)
+        }
+
         val d = AlertDialog.Builder(this).setTitle("Chant").setView(scroll(b))
             .setNegativeButton("Cancel", null).setPositiveButton("Save", null).create()
+
+        if (apiKey != null && aiButton != null && aiPromptField != null && progressBar != null) {
+            val promptInput = aiPromptField
+            val progressInd = progressBar
+            val aiBtn = aiButton
+            val client = AiApiClient(provider)
+
+            aiBtn.setOnClickListener {
+                val promptText = promptInput.text.toString().trim()
+                if (promptText.isEmpty()) {
+                    toast("Enter an AI prompt first.")
+                    return@setOnClickListener
+                }
+                val currentText = words.text.toString()
+
+                progressInd.visibility = View.VISIBLE
+                aiBtn.isEnabled = false
+                aiBtn.alpha = 0.5f
+                d.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled = false
+
+                client.modifyText(apiKey, currentText, promptText, object : AiApiClient.Callback {
+                    override fun onSuccess(resultText: String) {
+                        progressInd.visibility = View.GONE
+                        aiBtn.isEnabled = true
+                        aiBtn.alpha = 1f
+                        d.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled = true
+                        words.setText(resultText)
+                        toast("Chant modified with AI.")
+                    }
+
+                    override fun onError(errorMessage: String) {
+                        progressInd.visibility = View.GONE
+                        aiBtn.isEnabled = true
+                        aiBtn.alpha = 1f
+                        d.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled = true
+                        toast(errorMessage)
+                    }
+                })
+            }
+        }
+
         d.setOnShowListener(OnShowListener { v: DialogInterface? ->
             d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(
                 View.OnClickListener { w: View? ->
@@ -1435,6 +1709,103 @@ class MainActivity : Activity() {
         }
         content.addView(actions, LinearLayout.LayoutParams(-1, -2))
         note("The system file picker can save to OneDrive, Google Drive, or another installed document provider. Background audio files must be selected again on a new device.")
+
+        val aiCard = card()
+        aiCard.addView(text("AI Provider & API Keys", 18, INK))
+
+        val secureStore = SecureKeyStore(this)
+        val selectedProvider = secureStore.getSelectedProvider()
+
+        val providerGroup = RadioGroup(this)
+        providerGroup.orientation = RadioGroup.HORIZONTAL
+
+        val geminiRadio = RadioButton(this).apply {
+            text = "Gemini AI"
+            isChecked = selectedProvider == SecureKeyStore.PROVIDER_GEMINI
+            setPadding(0, 0, dp(16), 0)
+        }
+        val openAiRadio = RadioButton(this).apply {
+            text = "OpenAI"
+            isChecked = selectedProvider == SecureKeyStore.PROVIDER_OPENAI
+        }
+        providerGroup.addView(geminiRadio)
+        providerGroup.addView(openAiRadio)
+        aiCard.addView(providerGroup, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(6), 0, dp(8)) })
+
+        providerGroup.setOnCheckedChangeListener { _, checkedId ->
+            val newProvider = if (checkedId == openAiRadio.id) SecureKeyStore.PROVIDER_OPENAI else SecureKeyStore.PROVIDER_GEMINI
+            secureStore.setSelectedProvider(newProvider)
+            val name = if (newProvider == SecureKeyStore.PROVIDER_OPENAI) "OpenAI" else "Gemini AI"
+            toast("Active AI Provider: $name")
+        }
+
+        // 1. Gemini Section
+        aiCard.addView(text("Gemini API Key", 15, INK))
+        val geminiKeyStatusText = text(
+            if (secureStore.hasApiKey(SecureKeyStore.PROVIDER_GEMINI)) "Configured: " + secureStore.getMaskedApiKey(SecureKeyStore.PROVIDER_GEMINI)
+            else "No Gemini API key configured",
+            14,
+            MUTED
+        )
+        aiCard.addView(geminiKeyStatusText)
+
+        val geminiActions = LinearLayout(this)
+        geminiActions.orientation = LinearLayout.HORIZONTAL
+
+        val setGeminiKeyBtn = button(if (secureStore.hasApiKey(SecureKeyStore.PROVIDER_GEMINI)) "Change Gemini Key" else "Set Gemini Key", Runnable {
+            showSetApiKeyDialog(secureStore, SecureKeyStore.PROVIDER_GEMINI, geminiKeyStatusText)
+        })
+        setButtonIcon(setGeminiKeyBtn, R.drawable.ic_edit)
+
+        val removeGeminiKeyBtn = button("Remove Gemini Key", Runnable {
+            secureStore.removeApiKey(SecureKeyStore.PROVIDER_GEMINI)
+            geminiKeyStatusText.text = "No Gemini API key configured"
+            toast("Gemini API key removed.")
+            show("Backup")
+        })
+        setButtonIcon(removeGeminiKeyBtn, R.drawable.ic_delete)
+        removeGeminiKeyBtn.isEnabled = secureStore.hasApiKey(SecureKeyStore.PROVIDER_GEMINI)
+        removeGeminiKeyBtn.alpha = if (secureStore.hasApiKey(SecureKeyStore.PROVIDER_GEMINI)) 1f else 0.5f
+
+        geminiActions.addView(setGeminiKeyBtn, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, dp(6), dp(4), dp(6)) })
+        geminiActions.addView(removeGeminiKeyBtn, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(4), dp(6), 0, dp(6)) })
+        aiCard.addView(geminiActions)
+
+        // 2. OpenAI Section
+        val openAiTitle = text("OpenAI API Key", 15, INK)
+        openAiTitle.setPadding(0, dp(8), 0, 0)
+        aiCard.addView(openAiTitle)
+
+        val openAiKeyStatusText = text(
+            if (secureStore.hasApiKey(SecureKeyStore.PROVIDER_OPENAI)) "Configured: " + secureStore.getMaskedApiKey(SecureKeyStore.PROVIDER_OPENAI)
+            else "No OpenAI API key configured",
+            14,
+            MUTED
+        )
+        aiCard.addView(openAiKeyStatusText)
+
+        val openAiActions = LinearLayout(this)
+        openAiActions.orientation = LinearLayout.HORIZONTAL
+
+        val setOpenAiKeyBtn = button(if (secureStore.hasApiKey(SecureKeyStore.PROVIDER_OPENAI)) "Change OpenAI Key" else "Set OpenAI Key", Runnable {
+            showSetApiKeyDialog(secureStore, SecureKeyStore.PROVIDER_OPENAI, openAiKeyStatusText)
+        })
+        setButtonIcon(setOpenAiKeyBtn, R.drawable.ic_edit)
+
+        val removeOpenAiKeyBtn = button("Remove OpenAI Key", Runnable {
+            secureStore.removeApiKey(SecureKeyStore.PROVIDER_OPENAI)
+            openAiKeyStatusText.text = "No OpenAI API key configured"
+            toast("OpenAI API key removed.")
+            show("Backup")
+        })
+        setButtonIcon(removeOpenAiKeyBtn, R.drawable.ic_delete)
+        removeOpenAiKeyBtn.isEnabled = secureStore.hasApiKey(SecureKeyStore.PROVIDER_OPENAI)
+        removeOpenAiKeyBtn.alpha = if (secureStore.hasApiKey(SecureKeyStore.PROVIDER_OPENAI)) 1f else 0.5f
+
+        openAiActions.addView(setOpenAiKeyBtn, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, dp(6), dp(4), dp(6)) })
+        openAiActions.addView(removeOpenAiKeyBtn, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(4), dp(6), 0, dp(6)) })
+        aiCard.addView(openAiActions)
+
         command("About Meditation Hub", Runnable {
             AlertDialog.Builder(this)
                 .setTitle("Meditation Hub")
@@ -1443,6 +1814,36 @@ class MainActivity : Activity() {
                 .setPositiveButton("OK", null)
                 .show()
         })
+    }
+
+    private fun showSetApiKeyDialog(secureStore: SecureKeyStore, provider: String, keyStatusText: TextView) {
+        val providerName = if (provider == SecureKeyStore.PROVIDER_OPENAI) "OpenAI" else "Gemini"
+        val form = form()
+        val keyField = field(form, "$providerName API Key", "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Set $providerName API Key")
+            .setView(scroll(form))
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save", null)
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val input = keyField.text.toString()
+                try {
+                    secureStore.saveApiKey(provider, input)
+                    keyStatusText.text = "Configured: " + secureStore.getMaskedApiKey(provider)
+                    toast("$providerName API key saved securely.")
+                    dialog.dismiss()
+                    show("Backup")
+                } catch (e: IllegalArgumentException) {
+                    toast(e.message ?: "Invalid API key")
+                } catch (e: Exception) {
+                    toast("Could not save API key securely: " + e.message)
+                }
+            }
+        }
+        dialog.show()
     }
 
     private fun createDocument(request: Int, mime: String?, name: String?) {
