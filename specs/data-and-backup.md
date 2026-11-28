@@ -6,7 +6,7 @@
 
 Garden data, garden history, and rake settings are stored locally by the garden implementation and are independent of the JSON export described here.
 
-## 2. Profile model
+## 2. Routine model
 
 Each profile has a stable UUID string `id`, a non-empty name of at most 200 characters, and the following settings:
 
@@ -23,7 +23,7 @@ Each profile has a stable UUID string `id`, a non-empty name of at most 200 char
 | `vibration`, `sound`, `loop`, `shake` | Boolean settings. |
 | `audio` | Optional audio content URI string; the asset itself is not backed up. |
 
-Profile JSON includes all fields. Missing optional/legacy fields use model defaults; invalid bounded values or an invalid name/ID cause validation failure.
+Routine JSON includes all fields. Missing optional/legacy fields use model defaults; invalid bounded values or an invalid name/ID cause validation failure.
 
 ## 3. Logs and chants
 

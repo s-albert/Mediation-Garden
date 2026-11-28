@@ -244,7 +244,7 @@ class OpenAiApiClient {
     ): Bitmap {
         val url = URL("https://api.openai.com/v1/images/edits")
         val conn = url.openConnection() as HttpURLConnection
-        val boundary = "----MeditationHub${System.currentTimeMillis()}"
+        val boundary = "----MeditationGarden${System.currentTimeMillis()}"
         conn.requestMethod = "POST"
         conn.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
         conn.setRequestProperty("Authorization", "Bearer $apiKey")

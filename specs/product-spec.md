@@ -2,7 +2,7 @@
 
 ## 1. Product summary
 
-MeditationHub is an offline-first Android application for timing meditation sessions, organizing reusable session profiles, recording practice history, reading chants, and creating a touch-operated Zen garden. A one-time Google Play purchase unlocks the sequence builder.
+Meditation Garden is an offline-first Android application for timing meditation sessions, organizing reusable session profiles, recording practice history, reading chants, and creating a touch-operated Zen garden. A one-time Google Play purchase unlocks the sequence builder.
 
 The Android app is a Kotlin port of the Windows Phone MeditationHub project. Android JSON backups and chant text files are supported; the original Windows Phone backup formats and several platform-specific features are not.
 
@@ -24,15 +24,15 @@ The user can start a session from a saved profile in one of three modes:
 - **Open end:** continue until the user stops the session.
 - **Until time:** end at the next occurrence of a selected local time. If preparation would finish at or after that target, use the following day.
 
-Profiles can configure a preparation delay, start/end/interval sounds and repeat counts, fixed interval duration, volume, vibration, local/background audio, audio looping, and shake-to-play-mokugyo behavior. Sound and vibration can be disabled. Five bundled recordings provide small and large singing bowls, woodblock, mokugyo, and mokugyo crescendo.
+Routines can configure a preparation delay, start/end/interval sounds and repeat counts, fixed interval duration, volume, vibration, local/background audio, audio looping, and shake-to-play-mokugyo behavior. Sound and vibration can be disabled. Five bundled recordings provide small and large singing bowls, woodblock, mokugyo, and mokugyo crescendo.
 
 Preparation and paused time do not count toward meditation time. Losing audio focus pauses the session. The foreground notification provides pause, resume, and stop controls. A user-started session can continue while the screen is locked. Starting and ending signals follow each profile's configured settings.
 
 Sessions shorter than one second are omitted from history. Stopping an open-ended session records it. A process interruption is recovered on the next launch as an incomplete session using the last checkpoint; the checkpointing design can omit up to 15 seconds of active time.
 
-### 3.2 Profiles and sequences
+### 3.2 Routines and sequences
 
-- Profiles can be saved and reused, with per-profile timer and sound settings.
+- Routines can be saved and reused, with per-routine timer and sound settings.
 - A first run creates a short duration profile and an open-ended profile.
 - The sequence builder combines up to 20 saved duration profiles in order. Sequence steps must use duration mode.
 - The sequence builder is gated by the non-consumable Google Play product `sequence_builder`.

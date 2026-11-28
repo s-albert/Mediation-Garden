@@ -77,14 +77,14 @@ class MainActivity : Activity() {
     private var progressBar: ProgressBar? = null
     private var pause: Button? = null
     private var stop: Button? = null
-    private var profilesCard: LinearLayout? = null
-    private var profileSpinner: Spinner? = null
+    private var routinesCard: LinearLayout? = null
+    private var routineSpinner: Spinner? = null
     private var gardenView: ZenGardenView? = null
     private val gardenVolumeKeys = mutableSetOf<Int>()
     private var page: String? = "Timer"
     private var exportChant: String? = ""
     private var pendingStart: String? = null
-    private var editing: Profile? = null
+    private var editing: Routine? = null
     private var preview: MediaPlayer? = null
     private var chanting = false
     private var chantTempo = 60
@@ -92,7 +92,7 @@ class MainActivity : Activity() {
         override fun run() {
             if (timer != null) {
                 val s = MeditationService.current
-                timer!!.setText(if (s == null) "00:00" else MeditationService.format(s.displayedTime()))
+                timer!!.setText(if (s == null) "-00:00" else "-" + MeditationService.format(s.displayedTime()))
                 status!!.setText(if (s == null) "Inactive" else s.status())
                 if (progressBar != null) {
                     if (s?.isFinishing() == true) {
@@ -103,7 +103,7 @@ class MainActivity : Activity() {
                     } else if (s.delayRemaining() > 0) {
                         progressBar!!.isIndeterminate = true
                     } else {
-                        val p = s.profile()
+                        val p = s.routine()
                         if (p != null && p.mode == 0 && p.minutes > 0) {
                             progressBar!!.isIndeterminate = false
                             val total = p.minutes * 60000L
@@ -132,7 +132,7 @@ class MainActivity : Activity() {
                         }
                     }
                 }
-                profilesCard?.visibility = if (s == null) View.VISIBLE else View.GONE
+                routinesCard?.visibility = if (s == null) View.VISIBLE else View.GONE
                 val sessionActive = s?.active() == true
                 pause!!.isEnabled = true
                 stop!!.isEnabled = sessionActive
@@ -157,7 +157,7 @@ class MainActivity : Activity() {
 
     public override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        android.util.Log.d("Meditation Hub", "onCreate called")
+        android.util.Log.d("Meditation Garden", "onCreate called")
         store = Store(this)
         sequenceAddon = SequenceAddon(this)
         if (MeditationService.current == null) store.recover()
@@ -167,7 +167,7 @@ class MainActivity : Activity() {
             pendingStart = state.getString("pendingStart")
             try {
                 val editJson = state.getString("editing")
-                if (editJson != null) editing = Profile.from(JSONObject(editJson))
+                if (editJson != null) editing = Routine.from(JSONObject(editJson))
             } catch (ignored: JSONException) {
                 editing = null
             }
@@ -287,12 +287,12 @@ class MainActivity : Activity() {
 
     @Suppress("deprecation")
     private fun show(name: String) {
-        android.util.Log.d("MeditationHub", "show called: $name")
+        android.util.Log.d("Meditation Garden", "show called: $name")
         page = name
         timer = null
         status = null
-        profilesCard = null
-        profileSpinner = null
+        routinesCard = null
+        routineSpinner = null
         gardenView = null
         root = LinearLayout(this)
         root.setOrientation(LinearLayout.VERTICAL)
@@ -322,24 +322,24 @@ class MainActivity : Activity() {
         header.gravity = Gravity.CENTER_VERTICAL
         header.setPadding(dp(12), dp(8), dp(12), dp(8))
 
-        val brand = text("Meditation Hub", 20, ACCENT)
+        val brand = text("Meditation Garden", 20, ACCENT)
         brand.setTypeface(null, Typeface.BOLD)
         val brandParams = LinearLayout.LayoutParams(0, -2, 1f)
         header.addView(brand, brandParams)
 
-        val backupBtn = button("Backup", Runnable { show("Backup") })
-        if (name == "Backup") {
-            backupBtn.setTextColor(ACCENT)
-            backupBtn.setBackground(panel(CARD))
+        val settingsBtn = button("Settings", Runnable { show("Settings") })
+        if (name == "Settings") {
+            settingsBtn.setTextColor(ACCENT)
+            settingsBtn.setBackground(panel(CARD))
         } else {
-            backupBtn.setTextColor(MUTED)
-            backupBtn.setBackground(null)
+            settingsBtn.setTextColor(MUTED)
+            settingsBtn.setBackground(null)
         }
-        backupBtn.setPadding(dp(10), dp(4), dp(10), dp(4))
-        backupBtn.setMinHeight(0)
-        backupBtn.setMinimumHeight(0)
-        setButtonIcon(backupBtn, R.drawable.ic_export)
-        header.addView(backupBtn)
+        settingsBtn.setPadding(dp(10), dp(4), dp(10), dp(4))
+        settingsBtn.setMinHeight(0)
+        settingsBtn.setMinimumHeight(0)
+        setButtonIcon(settingsBtn, R.drawable.ic_settings)
+        header.addView(settingsBtn)
         root.addView(header)
 
         val scroll = ScrollView(this)
@@ -354,7 +354,7 @@ class MainActivity : Activity() {
         nav.orientation = LinearLayout.HORIZONTAL
         nav.setPadding(dp(2), dp(4), dp(2), dp(4))
 
-        val tabs = arrayOf("Timer", "Profiles", "Chants", "Logbook", "Zen Garden")
+        val tabs = arrayOf("Timer", "Routines", "Chants", "Logbook", "Zen Garden")
         val icons = intArrayOf(
             R.drawable.ic_meditation,
             R.drawable.ic_tune,
@@ -384,14 +384,14 @@ class MainActivity : Activity() {
         try {
             when (name) {
                 "Zen Garden" -> zenGarden()
-                "Profiles" -> profiles()
+                "Routines" -> routines()
                 "Chants" -> chants()
                 "Logbook" -> logs()
-                "Backup" -> backup()
+                "Settings" -> backup()
                 else -> timer()
             }
         } catch (e: Exception) {
-            android.util.Log.e("MeditationHub", "Error rendering $name", e)
+            android.util.Log.e("Meditation Garden", "Error rendering $name", e)
             message("Could not open data", e.message)
         }
     }
@@ -548,12 +548,12 @@ class MainActivity : Activity() {
             tools.visibility = View.VISIBLE
             garden.visibility = View.VISIBLE
         })
-        val imageBackParams = LinearLayout.LayoutParams(0, -2, 1f)
+        val imageBackParams = LinearLayout.LayoutParams(dp(60), -2)
         imageBackParams.setMargins(0, dp(8), dp(4), 0)
         imageControls.addView(backToCanvasBtn, imageBackParams)
 
         val promptInput = EditText(this)
-        promptInput.hint = "Add to prompt"
+        promptInput.hint = "Image change request>"
         promptInput.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         promptInput.setSingleLine(true)
         val promptParams = LinearLayout.LayoutParams(0, -2, 3f)
@@ -561,7 +561,7 @@ class MainActivity : Activity() {
         imageControls.addView(promptInput, promptParams)
 
         val refineAiBtn = button("AI", Runnable {})
-        val refineParams = LinearLayout.LayoutParams(0, -2, 1f)
+        val refineParams = LinearLayout.LayoutParams(dp(60), -2)
         refineParams.setMargins(dp(4), dp(8), 0, 0)
         imageControls.addView(refineAiBtn, refineParams)
 
@@ -581,6 +581,8 @@ class MainActivity : Activity() {
             actionButton.setCompoundDrawablesRelative(null, icon, null, null)
             actionButton.compoundDrawablePadding = 0
             actionButton.setPaddingRelative(dp(8), dp(8), dp(8), dp(8))
+            actionButton.setMinWidth(0)
+            actionButton.setMinimumWidth(0)
         }
 
         gardenContainer.addView(garden, FrameLayout.LayoutParams(-1, -1))
@@ -633,7 +635,7 @@ class MainActivity : Activity() {
             val apiKey = secureStore.getActiveApiKey()
             val providerName = if (provider == SecureKeyStore.PROVIDER_OPENAI) "OpenAI" else "Gemini"
             if (apiKey == null) {
-                toast("Set an $providerName API key in Backup first.")
+                toast("Set an $providerName API key in Settings first.")
                 return
             }
 
@@ -724,7 +726,7 @@ class MainActivity : Activity() {
         val pParams = LinearLayout.LayoutParams(-1, dp(10))
         pParams.setMargins(0, dp(4), 0, dp(12))
         box.addView(progressBar, pParams)
-        timer = text("00:00", 46, INK)
+        timer = text("-00:00", 46, INK)
         timer!!.setTypeface(Typeface.MONOSPACE)
         timer!!.setGravity(Gravity.CENTER)
         box.addView(timer)
@@ -732,13 +734,13 @@ class MainActivity : Activity() {
         pause = button("Start", Runnable {
             val s = MeditationService.current
             if (s == null || !s.active()) {
-                val list = store.profiles()
+                val list = store.routines()
                 if (list.isEmpty()) {
-                    toast("Create a profile in Profiles first.")
+                    toast("Create a routine in Routines first.")
                 } else {
-                    val idx = profileSpinner?.selectedItemPosition ?: 0
+                    val idx = routineSpinner?.selectedItemPosition ?: 0
                     val selectedIndex = if (idx in list.indices) idx else 0
-                    start(mutableListOf<Profile>(list[selectedIndex]))
+                    start(mutableListOf<Routine>(list[selectedIndex]))
                 }
             } else {
                 control(MeditationService.PAUSE)
@@ -772,34 +774,34 @@ class MainActivity : Activity() {
         stopParams.setMargins(dp(4), 0, 0, 0)
         controls.addView(stop, stopParams)
         box.addView(controls)
-        val profilesCard = card()
-        this.profilesCard = profilesCard
-        profilesCard.visibility = if (MeditationService.current == null) View.VISIBLE else View.GONE
-        profilesCard.addView(text("Select Meditation Profile", 18, INK))
-        val list = store.profiles()
+        val routinesCard = card()
+        this.routinesCard = routinesCard
+        routinesCard.visibility = if (MeditationService.current == null) View.VISIBLE else View.GONE
+        routinesCard.addView(text("Select Meditation Routine", 18, INK))
+        val list = store.routines()
         if (list.isEmpty()) {
-            profilesCard.addView(text("Create your first profile in Profiles.", 15, MUTED))
+            routinesCard.addView(text("Create your first routine in Routines.", 15, MUTED))
         } else {
-            val profileNames = list.map { p -> p.name + "  ·  " + description(p) }.toTypedArray()
-            profileSpinner = select(profilesCard, "Profile", profileNames, 0)
+            val routineNames = list.map { p -> p.name + "  ·  " + description(p) }.toTypedArray()
+            routineSpinner = select(routinesCard, null, routineNames, 0)
         }
         val sequenceButton = button("Build / Start a Sequence", Runnable { this.sequence() })
         setButtonIcon(sequenceButton, R.drawable.ic_sequence)
         val sequenceParams = LinearLayout.LayoutParams(-1, -2)
         sequenceParams.setMargins(0, dp(6), 0, dp(6))
-        profilesCard.addView(sequenceButton, sequenceParams)
+        routinesCard.addView(sequenceButton, sequenceParams)
         val bells = card()
         bells.addView(text("Sounds", 18, INK))
-        if (Profile.SOUNDS.size > 0) {
+        if (Routine.SOUNDS.size > 0) {
             val firstBtn = button(
-                Profile.SOUNDS[0],
+                Routine.SOUNDS[0],
                 Runnable { triggerSound(0) })
             val firstParams = LinearLayout.LayoutParams(-1, -2)
             firstParams.setMargins(0, dp(6), 0, dp(6))
             bells.addView(firstBtn, firstParams)
         }
         var row: LinearLayout? = null
-        for (i in 1..<Profile.SOUNDS.size) {
+        for (i in 1..<Routine.SOUNDS.size) {
             if ((i - 1) % 2 == 0) {
                 row = LinearLayout(this)
                 row.orientation = LinearLayout.HORIZONTAL
@@ -808,7 +810,7 @@ class MainActivity : Activity() {
                 bells.addView(row, rowParams)
             }
             val sound = i
-            val btn = button(Profile.SOUNDS[sound], Runnable { triggerSound(sound) })
+            val btn = button(Routine.SOUNDS[sound], Runnable { triggerSound(sound) })
             val lp = LinearLayout.LayoutParams(0, -2, 1f)
             if ((i - 1) % 2 == 0) {
                 lp.setMargins(0, 0, dp(4), 0)
@@ -830,7 +832,7 @@ class MainActivity : Activity() {
         else preview(sound)
     }
 
-    private fun description(p: Profile): String {
+    private fun description(p: Routine): String {
         if (p.mode == 1) return "Open end"
         if (p.mode == 2) return String.format(
             Locale.getDefault(),
@@ -841,23 +843,23 @@ class MainActivity : Activity() {
         return p.minutes.toString() + " min"
     }
 
-    private fun profiles() {
+    private fun routines() {
         // title("Customize your Procedure")
-        note("Create a profile of each kind of your meditation")
-        val newProfile = command("New Profile...", Runnable { editProfile(Profile(), true) })
-        setButtonIcon(newProfile, R.drawable.ic_add)
-        for (p in store.profiles()) {
+        note("Create a routine of each kind of your meditation")
+        val newRoutine = command("New Routine...", Runnable { editRoutine(Routine(), true) })
+        setButtonIcon(newRoutine, R.drawable.ic_add)
+        for (p in store.routines()) {
             val b = card()
             b.addView(text(p.name, 21, INK))
             b.addView(text(description(p) + " · " + p.delaySeconds + " sec preparation", 15, MUTED))
             val actions = LinearLayout(this)
             actions.orientation = LinearLayout.HORIZONTAL
-            val startBtn = button("Start", Runnable { start(mutableListOf<Profile>(p)) })
+            val startBtn = button("Start", Runnable { start(mutableListOf<Routine>(p)) })
             val startParams = LinearLayout.LayoutParams(0, -2, 1f)
             startParams.setMargins(0, dp(6), dp(4), dp(6))
             actions.addView(startBtn, startParams)
 
-            val editBtn = button("Edit", Runnable { editProfile(p.copy(), false) })
+            val editBtn = button("Edit", Runnable { editRoutine(p.copy(), false) })
             val editParams = LinearLayout.LayoutParams(0, -2, 1f)
             editParams.setMargins(dp(4), dp(6), dp(4), dp(6))
             actions.addView(editBtn, editParams)
@@ -869,10 +871,10 @@ class MainActivity : Activity() {
                     .setPositiveButton(
                         "Delete",
                         DialogInterface.OnClickListener { d: DialogInterface?, w: Int ->
-                            val all = store.profiles()
-                            all.removeIf { x: Profile -> x.id == p.id }
-                            store.saveProfiles(all)
-                            show("Profiles")
+                            val all = store.routines()
+                            all.removeIf { x: Routine -> x.id == p.id }
+                            store.saveRoutines(all)
+                            show("Routines")
                         }).show()
             })
             val deleteParams = LinearLayout.LayoutParams(0, -2, 1f)
@@ -952,7 +954,7 @@ class MainActivity : Activity() {
         values: Array<out String>,
         selected: Int
     ): Spinner {
-        box.addView(text(label, 14, MUTED))
+        label?.let { box.addView(text(it, 14, MUTED)) }
         val s = Spinner(this)
         val adapter = ArrayAdapter<String?>(this, android.R.layout.simple_spinner_dropdown_item, values)
         s.setAdapter(adapter)
@@ -983,11 +985,11 @@ class MainActivity : Activity() {
         throw IllegalArgumentException(label + " must be between " + min + " and " + max + ".")
     }
 
-    private fun editProfile(p: Profile, isNew: Boolean) {
+    private fun editRoutine(p: Routine, isNew: Boolean) {
         editing = p
         val b = form()
-        val name = field(b, "Profile name", p.name, InputType.TYPE_CLASS_TEXT)
-        val mode = select(b, "Meditation mode", Profile.MODES, p.mode)
+        val name = field(b, "Routine name", p.name, InputType.TYPE_CLASS_TEXT)
+        val mode = select(b, "Meditation mode", Routine.MODES, p.mode)
         val minutes = number(b, "Duration in minutes (1–1440)", p.minutes)
         val until = button(
             String.format(
@@ -1006,11 +1008,11 @@ class MainActivity : Activity() {
         b.addView(until)
         val delay = number(b, "Preparation in seconds (0–3600)", p.delaySeconds)
         val interval = number(b, "Interval in minutes (1–1440)", p.intervalMinutes)
-        val startSound = select(b, "Start signal", Profile.SOUNDS, p.startSound)
+        val startSound = select(b, "Start signal", Routine.SOUNDS, p.startSound)
         val startCount = number(b, "Start strikes (0–10)", p.startCount)
-        val endSound = select(b, "End signal", Profile.SOUNDS, p.endSound)
+        val endSound = select(b, "End signal", Routine.SOUNDS, p.endSound)
         val endCount = number(b, "End strikes (0–10)", p.endCount)
-        val intervalSound = select(b, "Interval signal", Profile.SOUNDS, p.intervalSound)
+        val intervalSound = select(b, "Interval signal", Routine.SOUNDS, p.intervalSound)
         val intervalCount = number(b, "Interval strikes (0 disables interval)", p.intervalCount)
         val volume = number(b, "Volume percent (0–100)", p.volume)
         val sound = check(b, "Enable sounds", p.sound)
@@ -1043,7 +1045,7 @@ class MainActivity : Activity() {
             p.loop = loop.isChecked()
         }
         val dialog =
-            AlertDialog.Builder(this).setTitle(if (isNew) "New Profile" else "Edit profile")
+            AlertDialog.Builder(this).setTitle(if (isNew) "New Routine" else "Edit routine")
                 .setView(scroll(b))
                 .setNegativeButton(
                     "Cancel",
@@ -1068,13 +1070,13 @@ class MainActivity : Activity() {
                 View.OnClickListener { v: View? ->
                     try {
                         collect.run()
-                        val all = store.profiles()
-                        all.removeIf { x: Profile -> x.id == p.id }
+                        val all = store.routines()
+                        all.removeIf { x: Routine -> x.id == p.id }
                         all.add(p.copy())
-                        store.saveProfiles(all)
+                        store.saveRoutines(all)
                         editing = null
                         dialog.dismiss()
-                        show("Profiles")
+                        show("Routines")
                     } catch (e: Exception) {
                         toast(e.message)
                     }
@@ -1088,20 +1090,20 @@ class MainActivity : Activity() {
     }
 
     private fun sequenceBuilder() {
-        val available: MutableList<Profile> = ArrayList<Profile>()
-        for (p in store.profiles()) if (p.mode == 0) available.add(p)
+        val available: MutableList<Routine> = ArrayList<Routine>()
+        for (p in store.routines()) if (p.mode == 0) available.add(p)
         if (available.isEmpty()) {
             message(
-                "Create a meditation profile first",
-                "Sequences combine saved meditation profiles in the order you choose. Use the 'Profile' button."
+                "Create a meditation routine first",
+                "Sequences combine saved meditation routines in the order you choose. Use the 'Routine' button."
             )
             return
         }
         val b = form()
-        val chosen: MutableList<Profile> = ArrayList<Profile>(store.sequence())
+        val chosen: MutableList<Routine> = ArrayList<Routine>(store.sequence())
         val picker = Spinner(this)
         picker.setAdapter(
-            ArrayAdapter<Profile>(
+            ArrayAdapter<Routine>(
                 this,
                 android.R.layout.simple_spinner_dropdown_item,
                 available
@@ -1157,14 +1159,14 @@ class MainActivity : Activity() {
         d.show()
     }
 
-    private fun start(profiles: List<Profile>) {
+    private fun start(routines: List<Routine>) {
         if (MeditationService.current != null) {
             toast("End the current session before starting another.")
             show("Timer")
             return
         }
         val a = JSONArray()
-        for (p in profiles) a.put(p.json())
+        for (p in routines) a.put(p.json())
         pendingStart = a.toString()
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) requestPermissions(
             arrayOf<String>(Manifest.permission.POST_NOTIFICATIONS), NOTIFY
@@ -1208,7 +1210,7 @@ class MainActivity : Activity() {
         try {
             if (preview != null) preview!!.release()
             preview = MediaPlayer()
-            getAssets().openFd(Profile.FILES[sound]).use { a ->
+            getAssets().openFd(Routine.FILES[sound]).use { a ->
                 preview!!.setDataSource(a.getFileDescriptor(), a.getStartOffset(), a.getLength())
             }
             preview!!.setOnCompletionListener(OnCompletionListener { p: MediaPlayer? ->
@@ -1669,14 +1671,14 @@ class MainActivity : Activity() {
 
     private fun backup() {
         title("Keep your practice settings")
-        note("Export profiles, chants and your logbook as one JSON backup file. Restore merges adds the backup but keeps existing entries.")
+        note("Export routines, chants and your logbook as one JSON backup file. Restore merges adds the backup but keeps existing entries.")
         val exportBackup = button(
             "Export Backup",
             Runnable {
                 createDocument(
                     EXPORT,
                     "application/json",
-                    "MeditationHub-" + LocalDate.now() + ".json"
+                    "MeditationGarden-" + LocalDate.now() + ".json"
                 )
             })
         val restoreBackup = button("Restore Backup", Runnable {
@@ -1761,7 +1763,7 @@ class MainActivity : Activity() {
             secureStore.removeApiKey(SecureKeyStore.PROVIDER_GEMINI)
             geminiKeyStatusText.text = "No Gemini API key configured"
             toast("Gemini API key removed.")
-            show("Backup")
+            show("Settings")
         })
         setButtonIcon(removeGeminiKeyBtn, R.drawable.ic_delete)
         removeGeminiKeyBtn.isEnabled = secureStore.hasApiKey(SecureKeyStore.PROVIDER_GEMINI)
@@ -1796,7 +1798,7 @@ class MainActivity : Activity() {
             secureStore.removeApiKey(SecureKeyStore.PROVIDER_OPENAI)
             openAiKeyStatusText.text = "No OpenAI API key configured"
             toast("OpenAI API key removed.")
-            show("Backup")
+            show("Settings")
         })
         setButtonIcon(removeOpenAiKeyBtn, R.drawable.ic_delete)
         removeOpenAiKeyBtn.isEnabled = secureStore.hasApiKey(SecureKeyStore.PROVIDER_OPENAI)
@@ -1806,9 +1808,9 @@ class MainActivity : Activity() {
         openAiActions.addView(removeOpenAiKeyBtn, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(4), dp(6), 0, dp(6)) })
         aiCard.addView(openAiActions)
 
-        command("About Meditation Hub", Runnable {
+        command("About Meditation Garden", Runnable {
             AlertDialog.Builder(this)
-                .setTitle("Meditation Hub")
+                .setTitle("Meditation Garden")
                 .setIcon(applicationInfo.icon)
                 .setMessage("Version 1.0.0")
                 .setPositiveButton("OK", null)
@@ -1835,7 +1837,7 @@ class MainActivity : Activity() {
                     keyStatusText.text = "Configured: " + secureStore.getMaskedApiKey(provider)
                     toast("$providerName API key saved securely.")
                     dialog.dismiss()
-                    show("Backup")
+                    show("Settings")
                 } catch (e: IllegalArgumentException) {
                     toast(e.message ?: "Invalid API key")
                 } catch (e: Exception) {
@@ -1874,9 +1876,9 @@ class MainActivity : Activity() {
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
         super.onActivityResult(request, result, data)
         if (result != RESULT_OK || data == null || data.getData() == null) {
-            if (request == AUDIO && editing != null) editProfile(
+            if (request == AUDIO && editing != null) editRoutine(
                 editing!!,
-                !hasProfile(editing!!.id)
+                !hasRoutine(editing!!.id)
             )
             return
         }
@@ -1893,7 +1895,7 @@ class MainActivity : Activity() {
                 }
                 if (editing != null) {
                     editing!!.audio = uri.toString()
-                    editProfile(editing!!, !hasProfile(editing!!.id))
+                    editRoutine(editing!!, !hasRoutine(editing!!.id))
                 }
             } else if (request == EXPORT || request == CHANT_EXPORT) {
                 val value =
@@ -1918,8 +1920,8 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun hasProfile(id: String?): Boolean {
-        for (p in store.profiles()) if (p.id == id) return true
+    private fun hasRoutine(id: String?): Boolean {
+        for (p in store.routines()) if (p.id == id) return true
         return false
     }
 

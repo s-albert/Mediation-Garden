@@ -29,42 +29,42 @@ class Store(c: Context) {
         }
     }
 
-    fun profiles(): MutableList<Profile> {
+    fun routines(): MutableList<Routine> {
         if (!prefs.contains("profiles")) {
-            val p = Profile()
+            val p = Routine()
             p.name = "Short meditation"
-            val q = Profile()
+            val q = Routine()
             q.name = "Free meditation"
             q.mode = 1
-            saveProfiles(Arrays.asList<Profile>(p, q))
+            saveRoutines(Arrays.asList<Routine>(p, q))
         }
-        val list: MutableList<Profile> = ArrayList<Profile>()
+        val list: MutableList<Routine> = ArrayList<Routine>()
         val a = array("profiles")
         try {
-            for (i in 0..<a.length()) list.add(Profile.Companion.from(a.getJSONObject(i)))
+            for (i in 0..<a.length()) list.add(Routine.Companion.from(a.getJSONObject(i)))
         } catch (e: JSONException) {
             throw IllegalStateException(e)
         }
         return list
     }
 
-    fun saveProfiles(list: List<Profile>) {
+    fun saveRoutines(list: List<Routine>) {
         val a = JSONArray()
         for (p in list) a.put(p.json())
         save("profiles", a)
     }
 
-    fun sequence(): MutableList<Profile> {
-        val list: MutableList<Profile> = ArrayList<Profile>()
+    fun sequence(): MutableList<Routine> {
+        val list: MutableList<Routine> = ArrayList<Routine>()
         val a = array("sequence")
         try {
-            for (i in 0..<a.length()) list.add(Profile.Companion.from(a.getJSONObject(i)))
+            for (i in 0..<a.length()) list.add(Routine.Companion.from(a.getJSONObject(i)))
         } catch (ignored: JSONException) {
         }
         return list
     }
 
-    fun saveSequence(list: List<Profile>) {
+    fun saveSequence(list: List<Routine>) {
         val a = JSONArray()
         for (p in list) a.put(p.json())
         save("sequence", a)
@@ -127,7 +127,7 @@ class Store(c: Context) {
 
     @Throws(JSONException::class)
     fun backup(): String {
-        profiles()
+        routines()
         return JSONObject().put("format", "MeditationHub Android").put("version", 1)
             .put("profiles", array("profiles")).put("logs", logs()).put("chants", chants())
             .toString(2)
@@ -140,10 +140,10 @@ class Store(c: Context) {
         if ("MeditationHub Android" != root.getString("format") || root.getInt("version") != 1) throw JSONException(
             "Unsupported backup. Select a MeditationHub Android JSON backup."
         )
-        val profiles = root.getJSONArray("profiles")
+        val routines = root.getJSONArray("profiles")
         val logs = root.getJSONArray("logs")
         val chants = root.getJSONArray("chants")
-        for (i in 0..<profiles.length()) Profile.Companion.from(profiles.getJSONObject(i))
+        for (i in 0..<routines.length()) Routine.Companion.from(routines.getJSONObject(i))
         for (i in 0..<logs.length()) {
             val e = logs.getJSONObject(i)
             e.getString("id")
@@ -158,9 +158,9 @@ class Store(c: Context) {
             c.getString("name")
             c.getString("text")
         }
-        profiles() // initialize defaults if needed
+        routines() // initialize defaults if needed
         val edit = prefs.edit()
-        edit.putString("profiles", merge(array("profiles"), profiles).toString())
+        edit.putString("profiles", merge(array("profiles"), routines).toString())
         edit.putString("logs", merge(logs(), logs).toString())
         edit.putString("chants", merge(chants(), chants).toString())
         check(edit.commit()) { "Could not save restored data" }

@@ -10,7 +10,7 @@ import android.view.MotionEvent
 import java.lang.IllegalStateException
 import java.util.UUID
 
-class Profile {
+class Routine {
     var id: String = UUID.randomUUID().toString()
     @JvmField
     var name: String = "Meditation"
@@ -55,7 +55,7 @@ class Profile {
         return j
     }
 
-    fun copy(): Profile {
+    fun copy(): Routine {
         try {
             return from(json())
         } catch (e: JSONException) {
@@ -73,7 +73,7 @@ class Profile {
             "Small singing bowl",
             "Big singing bowl",
             "Woodblock",
-            "Mokugyo",
+            "Mokugyo single-beat",
             "Mokugyo crescendo"
         )
         @JvmField
@@ -86,8 +86,8 @@ class Profile {
         )
 
         @Throws(JSONException::class)
-        fun from(j: JSONObject): Profile {
-            val p = Profile()
+        fun from(j: JSONObject): Routine {
+            val p = Routine()
             p.id = j.getString("id")
             p.name = j.getString("name")
             p.mode = number(j, "mode", 0, 2, 0)
@@ -109,7 +109,7 @@ class Profile {
             p.shake = j.optBoolean("shake")
             p.audio = j.optString("audio", "")
             if (p.name.trim { it <= ' ' }
-                    .isEmpty() || p.name.length > 200 || p.id.isEmpty()) throw JSONException("Invalid profile name or ID")
+                    .isEmpty() || p.name.length > 200 || p.id.isEmpty()) throw JSONException("Invalid routine name or ID")
             return p
         }
 

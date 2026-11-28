@@ -17,7 +17,7 @@
 | `MainActivity` | Main UI and navigation; profile, chant, logbook, backup, and garden interactions; coordinates timer and billing actions. |
 | `MeditationService` | Foreground session service, timer lifecycle, notification actions, audio/vibration, wake lock, and session checkpoint/finalization. |
 | `SessionEngine` | Android-independent state machine for preparation, running, pause/resume, duration completion, sequence transitions, and interval events. |
-| `Profile` | Timer profile model, defaults, validation, and JSON conversion. |
+| `Routine` | Timer routine model, defaults, validation, and JSON conversion. |
 | `Store` | Private SharedPreferences-backed storage, session logs/checkpoints, JSON backup and restore. |
 | `SequenceAddon` | Google Play Billing connection, ownership query, purchase, acknowledgement, restore, and unlock callback. |
 | `ZenGardenView` | Canvas rendering and touch gestures for garden tools. |

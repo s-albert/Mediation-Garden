@@ -44,7 +44,7 @@ import kotlin.math.sqrt
 class MeditationService : Service(), SensorEventListener {
     private val handler = Handler(Looper.getMainLooper())
     private val bells = ArrayDeque<Int?>()
-    private val profiles: MutableList<Profile> = ArrayList<Profile>()
+    private val routines: MutableList<Routine> = ArrayList<Routine>()
     private var engine: SessionEngine? = null
     private var store: Store? = null
     private var wakeLock: WakeLock? = null
@@ -73,7 +73,7 @@ class MeditationService : Service(), SensorEventListener {
                     lastWakeRenew = now
                 }
                 if (now - checkpointAt >= 15000 && engine!!.elapsed() > 0) {
-                    store!!.checkpoint(profile()!!.name, stepStart, engine!!.elapsed())
+                    store!!.checkpoint(routine()!!.name, stepStart, engine!!.elapsed())
                     checkpointAt = now
                 }
                 updateNotification()
@@ -98,7 +98,7 @@ class MeditationService : Service(), SensorEventListener {
         sensors = getSystemService<SensorManager?>(SensorManager::class.java)
         wakeLock = getSystemService<PowerManager?>(PowerManager::class.java).newWakeLock(
             PowerManager.PARTIAL_WAKE_LOCK,
-            "MeditationHub:session"
+            "MeditationGarden:session"
         )
         wakeLock!!.setReferenceCounted(false)
     }
@@ -113,10 +113,10 @@ class MeditationService : Service(), SensorEventListener {
             startForeground(NOTIFICATION, notification())
             try {
                 val array = JSONArray(intent.getStringExtra("profiles"))
-                for (i in 0..<array.length()) profiles.add(Profile.from(array.getJSONObject(i)))
-                require(!profiles.isEmpty()) { "No profiles selected" }
+                for (i in 0..<array.length()) routines.add(Routine.from(array.getJSONObject(i)))
+                require(!routines.isEmpty()) { "No routines selected" }
                 val steps: MutableList<SessionEngine.Step> = ArrayList<SessionEngine.Step>()
-                for (p in profiles) {
+                for (p in routines) {
                     var duration = if (p.mode == 1) 0 else p.minutes * 60000L
                     if (p.mode == 2) {
                         val now = ZonedDateTime.now()
@@ -127,7 +127,7 @@ class MeditationService : Service(), SensorEventListener {
                             until.plusDays(1)
                         duration = Duration.between(now, until).toMillis() - p.delaySeconds * 1000L
                     }
-                    require(!(profiles.size > 1 && p.mode != 0)) { "Sequences require duration profiles" }
+                    require(!(routines.size > 1 && p.mode != 0)) { "Sequences require duration routines" }
                     steps.add(
                         SessionEngine.Step(
                             duration,
@@ -152,18 +152,18 @@ class MeditationService : Service(), SensorEventListener {
                         override fun onStart(index: Int) {
                             stepStart = System.currentTimeMillis()
                             checkpointAt = 0
-                            val p = profiles.get(index)
+                            val p = routines.get(index)
                             signal(p, p.startSound, p.startCount)
                             startBackground(p)
                         }
 
                         override fun onInterval(index: Int) {
-                            val p = profiles.get(index)
+                            val p = routines.get(index)
                             signal(p, p.intervalSound, p.intervalCount)
                         }
 
                         override fun onEnd(index: Int, elapsed: Long, completed: Boolean) {
-                            val p = profiles.get(index)
+                            val p = routines.get(index)
                             store!!.finishSession(p.name, stepStart, elapsed, completed)
                             signal(p, p.endSound, p.endCount)
                             releaseBackground()
@@ -193,7 +193,7 @@ class MeditationService : Service(), SensorEventListener {
             if (engine != null) engine!!.stop()
             finishWhenQuiet()
         } else if (BELL == action && engine != null && engine!!.active()) {
-            signal(profile()!!, intent.getIntExtra("sound", 0), 1)
+            signal(routine()!!, intent.getIntExtra("sound", 0), 1)
         } else if (engine == null) stopSelf()
         return START_NOT_STICKY
     }
@@ -226,8 +226,8 @@ class MeditationService : Service(), SensorEventListener {
             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
     }
 
-    fun profile(): Profile? {
-        return profiles.get(if (engine == null) 0 else engine!!.index())
+    fun routine(): Routine? {
+        return routines.get(if (engine == null) 0 else engine!!.index())
     }
 
     fun state(): SessionEngine.State? {
@@ -253,7 +253,7 @@ class MeditationService : Service(), SensorEventListener {
     fun displayedTime(): Long {
         if (engine == null) return 0
         if (engine!!.delayRemaining() > 0) return engine!!.delayRemaining()
-        return if (profile()!!.mode == 1) engine!!.elapsed() else engine!!.remaining()
+        return if (routine()!!.mode == 1) engine!!.elapsed() else engine!!.remaining()
     }
 
     fun status(): String {
@@ -262,10 +262,10 @@ class MeditationService : Service(), SensorEventListener {
         if (closing) return "Finishing..."
         if (state() == SessionEngine.State.PAUSED) return "Paused"
         if (engine!!.delayRemaining() > 0) return "Settling in"
-        return "Step " + (engine!!.index() + 1) + " of " + profiles.size + " · " + profile()!!.name
+        return "Step " + (engine!!.index() + 1) + " of " + routines.size + " · " + routine()!!.name
     }
 
-    private fun signal(p: Profile, sound: Int, count: Int) {
+    private fun signal(p: Routine, sound: Int, count: Int) {
         if (count <= 0) return
         if (p.vibration) {
             val vibrator = getSystemService<Vibrator?>(Vibrator::class.java)
@@ -302,14 +302,14 @@ class MeditationService : Service(), SensorEventListener {
         try {
             bellPlayer = MediaPlayer()
             bellPlayer!!.setAudioAttributes(attributes())
-            getAssets().openFd(Profile.FILES[sound]).use { asset ->
+            getAssets().openFd(Routine.FILES[sound]).use { asset ->
                 bellPlayer!!.setDataSource(
                     asset.getFileDescriptor(),
                     asset.getStartOffset(),
                     asset.getLength()
                 )
             }
-            val v = if (profiles.isEmpty()) 0.8f else profile()!!.volume / 100f
+            val v = if (routines.isEmpty()) 0.8f else routine()!!.volume / 100f
             bellPlayer!!.setVolume(v, v)
             bellPlayer!!.setOnCompletionListener(OnCompletionListener { player: MediaPlayer? ->
                 handler.postDelayed(
@@ -328,7 +328,7 @@ class MeditationService : Service(), SensorEventListener {
         }
     }
 
-    private fun startBackground(p: Profile) {
+    private fun startBackground(p: Routine) {
         releaseBackground()
         if (p.audio.isEmpty() || !hasFocus) return
         try {
@@ -342,13 +342,13 @@ class MeditationService : Service(), SensorEventListener {
                 if (engine != null && engine!!.state() == SessionEngine.State.RUNNING && hasFocus) player!!.start()
             })
             background!!.setOnErrorListener(MediaPlayer.OnErrorListener { player: MediaPlayer?, what: Int, extra: Int ->
-                error = "Background audio unavailable. Select the file again in the profile."
+                error = "Background audio unavailable. Select the file again in the routine."
                 releaseBackground()
                 true
             })
             background!!.prepareAsync()
         } catch (e: Exception) {
-            error = "Background audio unavailable. Select the file again in the profile."
+            error = "Background audio unavailable. Select the file again in the routine."
             releaseBackground()
         }
     }
@@ -387,7 +387,7 @@ class MeditationService : Service(), SensorEventListener {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val b = Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_meditation)
-            .setContentTitle("MeditationHub").setContentText(
+            .setContentTitle("Meditation Garden").setContentText(
                 if (engine == null) "Starting meditation" else status() + " · " + format(
                     displayedTime()
                 )
@@ -417,13 +417,13 @@ class MeditationService : Service(), SensorEventListener {
     }
 
     override fun onSensorChanged(event: SensorEvent) {
-        if (engine == null || state() != SessionEngine.State.RUNNING || !profile()!!.shake) return
+        if (engine == null || state() != SessionEngine.State.RUNNING || !routine()!!.shake) return
         val magnitude =
             sqrt((event.values[0] * event.values[0] + event.values[1] * event.values[1] + event.values[2] * event.values[2]).toDouble())
         val now = SystemClock.elapsedRealtime()
         if (magnitude > 24 && now - lastShake > 1500) {
             lastShake = now
-            signal(profile()!!, 3, 1)
+            signal(routine()!!, 3, 1)
         }
     }
 

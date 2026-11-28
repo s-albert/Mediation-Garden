@@ -1,6 +1,6 @@
-# MeditationHub for Android
+# Meditation Garden for Android
 
-Native Kotlin Android port of [s-albert/MeditationHub](https://github.com/s-albert/MeditationHub).
+Native Kotlin Android port of [s-albert/MeditationHub](https://github.com/s-albert/MeditationHub) as Meditation Garden.
 Open this project folder in Android Studio.
 
 ## Run in Android Studio
@@ -31,12 +31,12 @@ ID, saved preferences, JSON backup format, audio assets, and native Android View
 ## Included
 
 - Duration, open-ended, and until-time meditation.
-- Ordered sequences of up to 20 saved duration profiles.
+- Ordered sequences of up to 20 saved duration routines.
 - Preparation delay, start/end strikes, and fixed interval signals.
 - All five original recordings: small/big singing bowls, woodblock, mokugyo, crescendo.
 - Sound volume, vibration, shake-to-mokugyo, and optional local/background audio with repeat.
 - Foreground timer notification with pause/resume and stop; sessions continue with a locked screen.
-- Saved profiles with per-profile settings.
+- Saved routines with per-routine settings.
 - Editable chants, UTF-8 .txt import/export, and adjustable mokugyo rhythm while reading.
 - Automatic logbook, manual past entries, notes, deletion, totals, streak, and daily activity bars.
 - JSON backup/restore through Android's file picker, including installed cloud document providers.
@@ -105,6 +105,6 @@ so it fits the view after resizing.
 
 Desktop keyboard/mouse controls are replaced by touch tools. Windows VR integration,
 clipboard photography and XML preferences are not ported. Garden data is local and
-is currently separate from the profiles/chants/logbook JSON backup.
+is currently separate from the routines/chants/logbook JSON backup.
 
 While raking, place a second finger on the garden to align the rake with the line between your fingers. Move either finger to turn the rake; lift either finger to continue drawing with one finger at the last orientation. One gesture remains one undo action.

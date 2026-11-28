@@ -38,11 +38,11 @@ class SmokeInstrumentation : Instrumentation() {
             waitForIdleSync()
             assertVisibleContent()
             for (tab in arrayOf<String>(
-                "Profiles",
+                "Routines",
                 "Chants",
                 "Zen Garden",
                 "Logbook",
-                "Backup",
+                "Settings",
                 "Timer"
             )) {
                 runOnMainSync(Runnable {
@@ -53,7 +53,7 @@ class SmokeInstrumentation : Instrumentation() {
                 waitForIdleSync()
             }
             runOnMainSync(Runnable { checkGarden(c) })
-            for (sound in Profile.FILES) {
+            for (sound in Routine.FILES) {
                 val player = MediaPlayer()
                 try {
                     c.getAssets().openFd(sound!!).use { asset ->
@@ -80,19 +80,19 @@ class SmokeInstrumentation : Instrumentation() {
             } catch (expected: JSONException) {
                 require(before == store.backup(), "Invalid archive changed data")
             }
-            val p = Profile()
+            val p = Routine()
             p.name = "Device smoke test"
             p.mode = 1
             p.sound = false
             p.startCount = 0
             p.endCount = 0
-            val profiles = JSONArray().put(p.json()).toString()
+            val routines = JSONArray().put(p.json()).toString()
             runOnMainSync(Runnable {
                 c.startForegroundService(
                     Intent(
                         c,
                         MeditationService::class.java
-                    ).setAction(MeditationService.START).putExtra("profiles", profiles)
+                    ).setAction(MeditationService.START).putExtra("profiles", routines)
                 )
             })
             SystemClock.sleep(1300)

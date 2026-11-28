@@ -1,4 +1,4 @@
-# MeditationHub Specifications
+# Meditation Garden Specifications
 
 These documents describe the Android application in this repository as observed from its source, build files, and project documentation.
 

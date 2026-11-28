@@ -82,14 +82,22 @@ class SequenceAddon(private val activity: Activity) {
         })
     }
 
+    /** Set to true to require a Google Play purchase before opening the Sequence Builder. */
+    private val purchasesEnabled = false
+
     /** Check ownership before opening the paid feature. */
     fun open(action: () -> Unit) {
+        if (!purchasesEnabled) {
+            action()
+            return
+        }
         if (checking || purchaseInProgress || onUnlocked != null) return
         onUnlocked = action
         restore(false)
     }
 
     fun refresh() {
+        if (!purchasesEnabled) return
         if (!checking && !purchaseInProgress && onUnlocked == null) restore(true, silent = true)
     }
 
@@ -173,7 +181,7 @@ class SequenceAddon(private val activity: Activity) {
                 }
                 AlertDialog.Builder(activity)
                     .setTitle("Sequence Builder add-on")
-                    .setMessage("Combine saved duration profiles into a meditation sequence. Unlock with a one-time purchase.")
+                        .setMessage("Combine saved duration routines into a meditation sequence. Unlock with a one-time purchase.")
                     .setNegativeButton("Not now") { _, _ -> onUnlocked = null }
                     .setNeutralButton("Restore purchase") { _, _ -> restore(true) }
                     .setPositiveButton("Buy · " + offer.formattedPrice) { _, _ ->
