@@ -417,7 +417,10 @@ class MainActivity : Activity() {
 
     private fun zenGarden() {
         //title("Little Zen Garden")
-        note("Drag slowly to rake your little Zen Garden, outline a stone, or plant grass. While raking, use Volume Up/Down to turn the rake, or align it with two fingers. Your garden saves automatically.")
+        val zenHintText = "Drag slowly to rake your little Zen Garden, outline a stone, or plant grass. While raking, use Volume Up/Down to turn the rake, or align it with two fingers. Your garden saves automatically."
+        val aiHintText = "You can manipulate the image by adding your change request and hitting the \"AI\" button. If the image fits, press the \"back\" button to return to 2D mode. The image is saved unless you change the 2D picture."
+        val zenHint = text(zenHintText, 15, MUTED)
+        content.addView(zenHint)
         val garden = ZenGardenView(this)
         gardenView = garden
         val toolRow = LinearLayout(this)
@@ -547,6 +550,8 @@ class MainActivity : Activity() {
             imageControls.visibility = View.GONE
             tools.visibility = View.VISIBLE
             garden.visibility = View.VISIBLE
+            toolRow.visibility = View.VISIBLE
+            zenHint.text = zenHintText
         })
         val imageBackParams = LinearLayout.LayoutParams(dp(60), -2)
         imageBackParams.setMargins(0, dp(8), dp(4), 0)
@@ -615,6 +620,8 @@ class MainActivity : Activity() {
             imageView3d.setImageBitmap(imageBitmap)
             imageView3d.setBackground(panel(CARD))
             garden.visibility = View.GONE
+            toolRow.visibility = View.GONE
+            zenHint.text = aiHintText
             imageView3d.visibility = View.VISIBLE
             tools.visibility = View.GONE
             imageControls.visibility = View.VISIBLE
