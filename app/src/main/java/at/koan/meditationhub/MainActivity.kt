@@ -854,9 +854,45 @@ class MainActivity : Activity() {
     private fun routines() {
         // title("Customize your Procedure")
         note("Create a routine of each kind of your meditation")
-        val newRoutine = command("New Routine...", Runnable { editRoutine(Routine(), true) })
-        setButtonIcon(newRoutine, R.drawable.ic_add)
-        for (p in store.routines()) {
+        val actions = LinearLayout(this)
+        actions.orientation = LinearLayout.HORIZONTAL
+        val newRoutine = button("New Routine...", Runnable { editRoutine(Routine(), true) })
+        val deleteAll = button("Delete all", Runnable {
+            if (store.routines().isNotEmpty()) {
+                AlertDialog.Builder(this).setTitle("Do you really want to delete all routines?")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton(
+                        "Delete",
+                        DialogInterface.OnClickListener { d: DialogInterface?, w: Int ->
+                            store.saveRoutines(emptyList())
+                            show("Routines")
+                        }).show()
+            }
+        })
+        for ((actionButton, iconRes) in listOf(
+            newRoutine to R.drawable.ic_add,
+            deleteAll to R.drawable.ic_delete
+        )) {
+            val icon = getDrawable(iconRes)!!.mutate()
+            icon.setTintList(actionButton.textColors)
+            icon.setBounds(0, 0, dp(24), dp(24))
+            actionButton.setCompoundDrawablesRelative(null, icon, null, null)
+            actionButton.compoundDrawablePadding = dp(4)
+            actionButton.setPaddingRelative(dp(8), dp(8), dp(8), dp(8))
+        }
+        val routinesList = store.routines()
+        deleteAll.isEnabled = routinesList.isNotEmpty()
+        deleteAll.alpha = if (routinesList.isNotEmpty()) 1f else 0.5f
+
+        val newParams = LinearLayout.LayoutParams(0, -2, 1f)
+        newParams.setMargins(0, dp(6), dp(4), dp(6))
+        actions.addView(newRoutine, newParams)
+        val deleteParams = LinearLayout.LayoutParams(0, -2, 1f)
+        deleteParams.setMargins(dp(4), dp(6), 0, dp(6))
+        actions.addView(deleteAll, deleteParams)
+        content.addView(actions, LinearLayout.LayoutParams(-1, -2))
+
+        for (p in routinesList) {
             val b = card()
             b.addView(text(p.name, 21, INK))
             b.addView(text(description(p) + " · " + p.delaySeconds + " sec preparation", 15, MUTED))
@@ -896,8 +932,14 @@ class MainActivity : Activity() {
                 val icon = getDrawable(iconRes)!!.mutate()
                 icon.setTintList(actionButton.textColors)
                 icon.setBounds(0, 0, dp(24), dp(24))
+                actionButton.contentDescription = actionButton.text
+                actionButton.tooltipText = actionButton.contentDescription
+                actionButton.text = ""
+                actionButton.textSize = 0f
+                actionButton.includeFontPadding = false
+                actionButton.gravity = Gravity.CENTER
                 actionButton.setCompoundDrawablesRelative(null, icon, null, null)
-                actionButton.compoundDrawablePadding = dp(4)
+                actionButton.compoundDrawablePadding = 0
                 actionButton.setPaddingRelative(dp(8), dp(8), dp(8), dp(8))
             }
             b.addView(actions, LinearLayout.LayoutParams(-1, -2))
@@ -920,7 +962,8 @@ class MainActivity : Activity() {
         label: String,
         minimum: Int,
         maximum: Int,
-        value: Int
+        value: Int,
+        onChanged: ((Int) -> Unit)? = null
     ): SeekBar {
         val caption = text("$label: $value", 14, MUTED)
         box.addView(caption)
@@ -934,6 +977,7 @@ class MainActivity : Activity() {
         slider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
                 caption.text = "$label: $progress"
+                onChanged?.invoke(progress)
             }
             override fun onStartTrackingTouch(seekBar: SeekBar) {}
             override fun onStopTrackingTouch(seekBar: SeekBar) {}
@@ -1221,6 +1265,81 @@ class MainActivity : Activity() {
         }
         val b = form()
         val chosen: MutableList<Routine> = ArrayList<Routine>(store.sequence())
+
+        val stepsContainer = LinearLayout(this)
+        stepsContainer.orientation = LinearLayout.VERTICAL
+
+        lateinit var redraw: Runnable
+
+        val clearBtn = button("Clear the whole sequence", Runnable {
+            if (!chosen.isEmpty()) {
+                AlertDialog.Builder(this).setTitle("Are you sure to clear the whole sequence?")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton(
+                        "Clear",
+                        DialogInterface.OnClickListener { d: DialogInterface?, w: Int ->
+                            chosen.clear()
+                            store.saveSequence(chosen)
+                            redraw.run()
+                        }).show()
+            }
+        })
+        setButtonIcon(clearBtn, R.drawable.ic_delete)
+
+        redraw = Runnable {
+            stepsContainer.removeAllViews()
+            if (chosen.isEmpty()) {
+                val emptyText = text("No routine steps yet", 16, INK)
+                stepsContainer.addView(emptyText)
+            } else {
+                for (i in chosen.indices) {
+                    if (i == chosen.size - 1) {
+                        val row = LinearLayout(this)
+                        row.orientation = LinearLayout.HORIZONTAL
+                        row.gravity = Gravity.CENTER_VERTICAL
+
+                        val stepText = text("${i + 1}. ${chosen[i].name}", 16, INK)
+                        val textParams = LinearLayout.LayoutParams(0, -2, 1f)
+                        row.addView(stepText, textParams)
+
+                        val removeBtn = button("", Runnable {
+                            if (!chosen.isEmpty()) {
+                                chosen.removeAt(chosen.size - 1)
+                                store.saveSequence(chosen)
+                                redraw.run()
+                            }
+                        })
+                        val removeIcon = getDrawable(R.drawable.ic_delete)!!.mutate()
+                        removeIcon.setTintList(removeBtn.textColors)
+                        removeIcon.setBounds(0, 0, dp(24), dp(24))
+                        removeBtn.contentDescription = "Remove the last routine"
+                        removeBtn.tooltipText = removeBtn.contentDescription
+                        removeBtn.text = ""
+                        removeBtn.textSize = 0f
+                        removeBtn.includeFontPadding = false
+                        removeBtn.gravity = Gravity.CENTER
+                        removeBtn.setCompoundDrawablesRelative(null, removeIcon, null, null)
+                        removeBtn.compoundDrawablePadding = 0
+                        removeBtn.setPaddingRelative(dp(8), dp(8), dp(8), dp(8))
+
+                        val removeParams = LinearLayout.LayoutParams(-2, -2)
+                        removeParams.setMargins(dp(8), 0, 0, 0)
+                        row.addView(removeBtn, removeParams)
+
+                        stepsContainer.addView(row)
+                    } else {
+                        val stepText = text("${i + 1}. ${chosen[i].name}", 16, INK)
+                        stepsContainer.addView(stepText)
+                    }
+                }
+            }
+            clearBtn.isEnabled = !chosen.isEmpty()
+            clearBtn.alpha = if (chosen.isEmpty()) 0.5f else 1f
+        }
+
+        val addRow = LinearLayout(this)
+        addRow.orientation = LinearLayout.HORIZONTAL
+
         val picker = Spinner(this)
         picker.setAdapter(
             ArrayAdapter<Routine>(
@@ -1229,42 +1348,56 @@ class MainActivity : Activity() {
                 available
             )
         )
-        b.addView(picker)
-        val steps = text("No steps yet", 16, INK)
-        b.addView(steps)
-        val redraw = Runnable {
-            val t = StringBuilder()
-            for (i in chosen.indices) t.append(i + 1).append(". ").append(chosen.get(i).name)
-                .append("\n")
-            steps.setText(if (t.length == 0) "No steps yet" else t.toString())
-        }
-        redraw.run()
-        b.addView(button("Add step", Runnable {
+        val pickerParams = LinearLayout.LayoutParams(0, -2, 1f)
+        pickerParams.setMargins(0, dp(6), dp(4), dp(6))
+        addRow.addView(picker, pickerParams)
+
+        val addBtn = button("Add a routine", Runnable {
             if (chosen.size >= 20) {
                 toast("A sequence can contain up to 20 steps.")
                 return@Runnable
             }
-            chosen.add(available.get(picker.getSelectedItemPosition())!!.copy())
+            chosen.add(available.get(picker.getSelectedItemPosition()).copy())
             store.saveSequence(chosen)
             redraw.run()
-        }))
-        b.addView(button("Remove last step", Runnable {
-            if (!chosen.isEmpty()) {
-                chosen.removeAt(chosen.size - 1)
-                store.saveSequence(chosen)
-                redraw.run()
-            }
-        }))
-        b.addView(button("Clear sequence", Runnable {
-            if (!chosen.isEmpty()) {
-                chosen.clear()
-                store.saveSequence(chosen)
-                redraw.run()
-            }
-        }))
+        })
+        val icon = getDrawable(R.drawable.ic_add)!!.mutate()
+        icon.setTintList(addBtn.textColors)
+        icon.setBounds(0, 0, dp(24), dp(24))
+        addBtn.contentDescription = "Add a routine"
+        addBtn.tooltipText = addBtn.contentDescription
+        addBtn.text = ""
+        addBtn.textSize = 0f
+        addBtn.includeFontPadding = false
+        addBtn.gravity = Gravity.CENTER
+        addBtn.setCompoundDrawablesRelative(null, icon, null, null)
+        addBtn.compoundDrawablePadding = 0
+        addBtn.setPaddingRelative(dp(12), dp(12), dp(12), dp(12))
+
+        val addParams = LinearLayout.LayoutParams(-2, -2)
+        addParams.setMargins(dp(4), dp(6), 0, dp(6))
+        addRow.addView(addBtn, addParams)
+
+        b.addView(addRow)
+
+        val stepsGroup = LinearLayout(this)
+        stepsGroup.orientation = LinearLayout.VERTICAL
+        stepsGroup.setPadding(dp(12), dp(10), dp(12), dp(10))
+        stepsGroup.setBackground(panel(CARD))
+        val stepsGroupParams = LinearLayout.LayoutParams(-1, -2)
+        stepsGroupParams.setMargins(0, dp(8), 0, dp(8))
+        stepsGroup.addView(text("Routine steps:", 16, INK))
+        stepsGroup.addView(stepsContainer, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(4), 0, dp(8)) })
+        stepsGroup.addView(clearBtn, LinearLayout.LayoutParams(-1, -2))
+        b.addView(stepsGroup, stepsGroupParams)
+
+        redraw.run()
+
         val d = AlertDialog.Builder(this).setTitle("Sequence").setView(scroll(b))
-            .setNegativeButton("Cancel", null).setPositiveButton("Start", null).create()
+            .setNegativeButton("Back", null).setPositiveButton("Start", null).create()
         d.setOnShowListener(OnShowListener { v: DialogInterface? ->
+            setButtonIcon(d.getButton(AlertDialog.BUTTON_NEGATIVE), R.drawable.ic_arrow_back)
+            setButtonIcon(d.getButton(AlertDialog.BUTTON_POSITIVE), R.drawable.ic_play)
             d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(
                 View.OnClickListener { w: View? ->
                     if (chosen.isEmpty()) {
@@ -1350,11 +1483,24 @@ class MainActivity : Activity() {
         note("Write chants or import (UTF-8) text files")
         val actions = LinearLayout(this)
         actions.orientation = LinearLayout.HORIZONTAL
-        val newChant = button("New Chant...", Runnable { editChant(null) })
-        val importText = button("Import Text File...", Runnable { openDocument(CHANT_IMPORT, "text/*") })
+        val newChant = button("New...", Runnable { editChant(null) })
+        val importText = button("Import...", Runnable { openDocument(CHANT_IMPORT, "text/*") })
+        val deleteAll = button("Delete all", Runnable {
+            if (store.chants().length() > 0) {
+                AlertDialog.Builder(this).setTitle("Do you really want to delete all chants?")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton(
+                        "Delete",
+                        DialogInterface.OnClickListener { d: DialogInterface?, w: Int ->
+                            store.saveChants(org.json.JSONArray())
+                            show("Chants")
+                        }).show()
+            }
+        })
         for ((actionButton, iconRes) in listOf(
             newChant to R.drawable.ic_add,
-            importText to R.drawable.ic_import
+            importText to R.drawable.ic_import,
+            deleteAll to R.drawable.ic_delete
         )) {
             val icon = getDrawable(iconRes)!!.mutate()
             icon.setTintList(actionButton.textColors)
@@ -1363,14 +1509,21 @@ class MainActivity : Activity() {
             actionButton.compoundDrawablePadding = dp(4)
             actionButton.setPaddingRelative(dp(8), dp(8), dp(8), dp(8))
         }
+        val chantList = store.chants()
+        deleteAll.isEnabled = chantList.length() > 0
+        deleteAll.alpha = if (chantList.length() > 0) 1f else 0.5f
+
         val newChantParams = LinearLayout.LayoutParams(0, -2, 1f)
-        newChantParams.setMargins(0, dp(6), dp(4), dp(6))
+        newChantParams.setMargins(0, dp(6), dp(2), dp(6))
         actions.addView(newChant, newChantParams)
         val importParams = LinearLayout.LayoutParams(0, -2, 1f)
-        importParams.setMargins(dp(4), dp(6), 0, dp(6))
+        importParams.setMargins(dp(2), dp(6), dp(2), dp(6))
         actions.addView(importText, importParams)
+        val deleteParams = LinearLayout.LayoutParams(0, -2, 1f)
+        deleteParams.setMargins(dp(2), dp(6), 0, dp(6))
+        actions.addView(deleteAll, deleteParams)
         content.addView(actions, LinearLayout.LayoutParams(-1, -2))
-        val all = store.chants()
+        val all = chantList
         for (i in 0..<all.length()) {
             val chant = all.getJSONObject(i)
             val b = card()
@@ -1401,26 +1554,31 @@ class MainActivity : Activity() {
                 exportBtn to R.drawable.ic_export,
                 deleteBtn to R.drawable.ic_delete
             )
-            for (rowActions in chantActions.chunked(2)) {
-                val row = LinearLayout(this)
-                row.orientation = LinearLayout.HORIZONTAL
-                for ((column, action) in rowActions.withIndex()) {
-                    val (actionButton, iconRes) = action
-                    val icon = getDrawable(iconRes)!!.mutate()
-                    icon.setTintList(actionButton.textColors)
-                    icon.setBounds(0, 0, dp(24), dp(24))
-                    actionButton.setCompoundDrawablesRelative(null, icon, null, null)
-                    actionButton.compoundDrawablePadding = dp(4)
-                    actionButton.setPaddingRelative(dp(8), dp(8), dp(8), dp(8))
-                    val params = LinearLayout.LayoutParams(0, -2, 1f)
-                    params.setMargins(
-                        if (column == 0) 0 else dp(4), dp(6),
-                        if (column == 0) dp(4) else 0, dp(6)
-                    )
-                    row.addView(actionButton, params)
-                }
-                b.addView(row, LinearLayout.LayoutParams(-1, -2))
+            val row = LinearLayout(this)
+            row.orientation = LinearLayout.HORIZONTAL
+            for ((column, action) in chantActions.withIndex()) {
+                val (actionButton, iconRes) = action
+                val icon = getDrawable(iconRes)!!.mutate()
+                icon.setTintList(actionButton.textColors)
+                icon.setBounds(0, 0, dp(24), dp(24))
+                actionButton.contentDescription = actionButton.text
+                actionButton.tooltipText = actionButton.contentDescription
+                actionButton.text = ""
+                actionButton.textSize = 0f
+                actionButton.includeFontPadding = false
+                actionButton.gravity = Gravity.CENTER
+                actionButton.setCompoundDrawablesRelative(null, icon, null, null)
+                actionButton.compoundDrawablePadding = 0
+                actionButton.setPaddingRelative(dp(6), dp(8), dp(6), dp(8))
+
+                val params = LinearLayout.LayoutParams(0, -2, 1f)
+                params.setMargins(
+                    if (column == 0) 0 else dp(2), dp(6),
+                    if (column == chantActions.size - 1) 0 else dp(2), dp(6)
+                )
+                row.addView(actionButton, params)
             }
+            b.addView(row, LinearLayout.LayoutParams(-1, -2))
         }
     }
 
@@ -1542,23 +1700,50 @@ class MainActivity : Activity() {
 
     private fun readChant(chant: JSONObject) {
         val b = form()
-        b.addView(text(chant.optString("text"), 23, INK))
-        val tempo = number(b, "Mokugyo beats per minute (10–180)", chantTempo)
-        b.addView(button("Single beat", Runnable { preview(3) }))
+        val chantView = text(chant.optString("text"), 23, INK)
+        b.addView(chantView)
+        slider(b, "Font size", 12, 40, 23) { progress ->
+            chantView.textSize = progress.toFloat()
+        }
+
+        val mokugyoGroup = LinearLayout(this)
+        mokugyoGroup.orientation = LinearLayout.VERTICAL
+        mokugyoGroup.setPadding(dp(12), dp(10), dp(12), dp(10))
+        mokugyoGroup.setBackground(panel(CARD))
+        val groupParams = LinearLayout.LayoutParams(-1, -2)
+        groupParams.setMargins(0, dp(8), 0, dp(8))
+        b.addView(mokugyoGroup, groupParams)
+
+        val tempo = slider(mokugyoGroup, "Mokugyo beats per minute", 10, 180, chantTempo) { progress ->
+            chantTempo = progress
+        }
+        val rhythmActions = LinearLayout(this)
+        rhythmActions.orientation = LinearLayout.HORIZONTAL
+        val singleBeatBtn = button("Single beat", Runnable { preview(3) })
+        setButtonIcon(singleBeatBtn, R.drawable.ic_meditation)
+        val singleBeatParams = LinearLayout.LayoutParams(0, -2, 1f)
+        singleBeatParams.setMargins(0, dp(6), dp(4), dp(6))
+        rhythmActions.addView(singleBeatBtn, singleBeatParams)
+
         val auto = button("Start rhythm", Runnable {})
-        b.addView(auto)
+        setButtonIcon(auto, R.drawable.ic_play)
+        val autoParams = LinearLayout.LayoutParams(0, -2, 1f)
+        autoParams.setMargins(dp(4), dp(6), 0, dp(6))
+        rhythmActions.addView(auto, autoParams)
+        mokugyoGroup.addView(rhythmActions)
+
         auto.setOnClickListener(View.OnClickListener { v: View? ->
             if (chanting) {
                 chanting = false
                 handler.removeCallbacks(beat)
                 auto.setText("Start rhythm")
-            } else try {
-                chantTempo = read(tempo, 10, 180, "Tempo")
+                setButtonIcon(auto, R.drawable.ic_play)
+            } else {
+                chantTempo = tempo.progress
                 chanting = true
                 auto.setText("Stop rhythm")
+                setButtonIcon(auto, R.drawable.ic_stop)
                 handler.post(beat)
-            } catch (e: Exception) {
-                toast(e.message)
             }
         })
         val d = AlertDialog.Builder(this).setTitle(chant.optString("name")).setView(scroll(b))
@@ -1601,7 +1786,7 @@ class MainActivity : Activity() {
         val stats = card()
         stats.addView(
             text(
-                "Today  " + today / 60000 + " min     Last 7 days  " + week / 60000 + " min",
+                "Today: " + today / 60000 + " min     Last 7 days: " + week / 60000 + " min",
                 17,
                 INK
             )
@@ -1609,7 +1794,7 @@ class MainActivity : Activity() {
         stats.addView(
             text(
                 a.length()
-                    .toString() + " sessions · " + total / 60000 + " total min · " + streak + " day streak",
+                    .toString() + "x | " + total / 60000 + " min total | " + streak + " days non-stop",
                 15,
                 MUTED
             )
@@ -1624,7 +1809,11 @@ class MainActivity : Activity() {
             val `val` = daily.get(day)
             val amount = if (`val` != null) `val` else 0L
             val row = LinearLayout(this)
-            val label = text(day.getDayOfWeek().toString().substring(0, 3), 12, MUTED)
+            row.gravity = Gravity.CENTER_VERTICAL
+            val label = text(day.getDayOfWeek().toString().substring(0, 3), 10, MUTED)
+            label.setPadding(0, 0, 0, 0)
+            label.gravity = Gravity.CENTER_VERTICAL
+            label.includeFontPadding = false
             row.addView(label, LinearLayout.LayoutParams(dp(42), dp(28)))
             val track = LinearLayout(this)
             val bar = View(this)
@@ -1635,11 +1824,40 @@ class MainActivity : Activity() {
                 LinearLayout.LayoutParams(0, dp(8), 1f - amount.toFloat() / maximum)
             )
             row.addView(track, LinearLayout.LayoutParams(0, dp(28), 1f))
-            row.addView(text((amount / 60000).toString() + " m", 12, MUTED))
+            val amountLabel = text((amount / 60000).toString() + " min", 12, MUTED)
+            amountLabel.setPadding(dp(6), 0, 0, 0)
+            amountLabel.gravity = Gravity.CENTER_VERTICAL
+            amountLabel.includeFontPadding = false
+            row.addView(amountLabel)
             stats.addView(row)
         }
-        val addPreviousMeditation = command("Add a previous meditation...", Runnable { this.manualLog() })
-        setButtonIcon(addPreviousMeditation, R.drawable.ic_add)
+        val actions = LinearLayout(this)
+        actions.orientation = LinearLayout.HORIZONTAL
+        val addMeditation = button("Meditation", Runnable { this.manualLog() })
+        val deleteAll = button("Delete all", Runnable {
+            if (store.logs().length() > 0) {
+                AlertDialog.Builder(this).setTitle("Do you really want to delete all meditation entries?")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton(
+                        "Delete",
+                        DialogInterface.OnClickListener { d: DialogInterface?, w: Int ->
+                            store.saveLogs(JSONArray())
+                            show("Logs")
+                        }).show()
+            }
+        })
+        setButtonIcon(addMeditation, R.drawable.ic_add)
+        setButtonIcon(deleteAll, R.drawable.ic_delete)
+        deleteAll.isEnabled = a.length() > 0
+        deleteAll.alpha = if (a.length() > 0) 1f else 0.5f
+
+        val addParams = LinearLayout.LayoutParams(0, -2, 1f)
+        addParams.setMargins(0, dp(6), dp(4), dp(6))
+        actions.addView(addMeditation, addParams)
+        val deleteParams = LinearLayout.LayoutParams(0, -2, 1f)
+        deleteParams.setMargins(dp(4), dp(6), 0, dp(6))
+        actions.addView(deleteAll, deleteParams)
+        content.addView(actions, LinearLayout.LayoutParams(-1, -2))
         val entries: MutableList<JSONObject> = ArrayList<JSONObject>()
         for (i in 0..<a.length()) entries.add(a.getJSONObject(i))
         entries.sortWith(Comparator { x: JSONObject?, y: JSONObject? ->
@@ -1715,8 +1933,14 @@ class MainActivity : Activity() {
                 val icon = getDrawable(iconRes)!!.mutate()
                 icon.setTintList(actionButton.textColors)
                 icon.setBounds(0, 0, dp(24), dp(24))
+                actionButton.contentDescription = actionButton.text
+                actionButton.tooltipText = actionButton.contentDescription
+                actionButton.text = ""
+                actionButton.textSize = 0f
+                actionButton.includeFontPadding = false
+                actionButton.gravity = Gravity.CENTER
                 actionButton.setCompoundDrawablesRelative(null, icon, null, null)
-                actionButton.compoundDrawablePadding = dp(4)
+                actionButton.compoundDrawablePadding = 0
                 actionButton.setPaddingRelative(dp(8), dp(8), dp(8), dp(8))
             }
             b.addView(actions, LinearLayout.LayoutParams(-1, -2))
@@ -1725,10 +1949,11 @@ class MainActivity : Activity() {
 
     private fun manualLog() {
         val b = form()
-        val name = field(b, "Practice name", "Meditation", InputType.TYPE_CLASS_TEXT)
+        val name = field(b, "Routine name", "Meditation", InputType.TYPE_CLASS_TEXT)
         val minutes = number(b, "Minutes (1–1200)", 30)
         val date = arrayOf<LocalDateTime?>(LocalDateTime.now().withSecond(0).withNano(0))
         val pick = button(date[0].toString(), Runnable {})
+        setButtonIcon(pick, R.drawable.ic_tune)
         pick.setOnClickListener(View.OnClickListener { v: View? ->
             DatePickerDialog(this, OnDateSetListener { dp: DatePicker?, y: Int, m: Int, d: Int ->
                 val selected = LocalDate.of(y, m + 1, d)
@@ -1739,7 +1964,7 @@ class MainActivity : Activity() {
             }, date[0]!!.getYear(), date[0]!!.getMonthValue() - 1, date[0]!!.getDayOfMonth()).show()
         })
         b.addView(pick)
-        val dialog = AlertDialog.Builder(this).setTitle("Past meditation").setView(scroll(b))
+        val dialog = AlertDialog.Builder(this).setTitle("Meditation post-recording").setView(scroll(b))
             .setNegativeButton("Cancel", null).setPositiveButton("Save", null).create()
         dialog.setOnShowListener(OnShowListener { v: DialogInterface? ->
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(

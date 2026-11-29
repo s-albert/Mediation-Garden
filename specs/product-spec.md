@@ -41,11 +41,11 @@ Sessions shorter than one second are omitted from history. Stopping an open-ende
 
 ### 3.3 Chants
 
-Users can maintain chants, import and export UTF-8 `.txt` files, read chant text, and adjust the mokugyo rhythm while reading. Chant rhythm and preview audio stop when leaving the reading view. The meditation timer continues independently.
+Users can maintain chants, import and export UTF-8 `.txt` files, read chant text, adjust font size with a slider, and adjust the mokugyo rhythm (10–180 BPM) via a dedicated group slider and single-beat or start/stop rhythm controls while reading. Chant rhythm and preview audio stop when leaving the reading view. The meditation timer continues independently.
 
 ### 3.4 Logbook
 
-The app automatically records eligible sessions and supports manually entered past sessions, notes, deletion, totals, streaks, and daily activity bars. Logs have stable IDs and retain session name, start time, duration, completion status, and notes.
+The app automatically records eligible sessions and supports adding manual meditation entries, notes, single-entry deletion, bulk deletion of all entries via a "Delete all" action, totals, streaks, and daily activity bars. Logs have stable IDs and retain session name, start time, duration, completion status, and notes.
 
 ### 3.5 Zen Garden
 
