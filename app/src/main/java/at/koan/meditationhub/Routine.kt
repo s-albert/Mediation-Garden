@@ -68,7 +68,7 @@ class Routine {
     }
 
     companion object {
-        val MODES: Array<String> = arrayOf("Duration", "Open end", "Until time")
+        val MODES: Array<String> = arrayOf("Duration", "Open end", "Until...")
         val SOUNDS: Array<String> = arrayOf(
             "Small singing bowl",
             "Big singing bowl",

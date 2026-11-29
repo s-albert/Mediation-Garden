@@ -1021,8 +1021,26 @@ class MainActivity : Activity() {
         editing = p
         val b = form()
         val name = field(b, "Routine name", p.name, InputType.TYPE_CLASS_TEXT)
-        val mode = select(b, "Meditation mode", Routine.MODES, p.mode)
-        val minutes = number(b, "Duration in minutes (1–1200)", p.minutes)
+
+        val durationGroup = LinearLayout(this)
+        durationGroup.orientation = LinearLayout.VERTICAL
+        durationGroup.setPadding(dp(12), dp(10), dp(12), dp(10))
+        durationGroup.setBackground(panel(CARD))
+        val groupParams = LinearLayout.LayoutParams(-1, -2)
+        groupParams.setMargins(0, dp(8), 0, dp(8))
+        b.addView(durationGroup, groupParams)
+
+        val mode = select(durationGroup, "Meditation mode", Routine.MODES, p.mode)
+
+        val minutesLabel = text("Duration in minutes (1–1200)", 14, MUTED)
+        durationGroup.addView(minutesLabel)
+        val minutes = EditText(this)
+        minutes.setTextColor(INK)
+        minutes.setText(p.minutes.toString())
+        minutes.setInputType(InputType.TYPE_CLASS_NUMBER)
+        minutes.setSingleLine(true)
+        durationGroup.addView(minutes)
+
         val until = button(
             String.format(
                 Locale.getDefault(),
@@ -1037,32 +1055,86 @@ class MainActivity : Activity() {
                 until.setText(String.format(Locale.getDefault(), "Until %02d:%02d", h, m))
             }, p.untilHour, p.untilMinute, true).show()
         })
-        b.addView(until)
+        durationGroup.addView(until)
+
+        fun updateModeVisibility(pos: Int) {
+            minutesLabel.visibility = if (pos == 0) View.VISIBLE else View.GONE
+            minutes.visibility = if (pos == 0) View.VISIBLE else View.GONE
+            until.visibility = if (pos == 2) View.VISIBLE else View.GONE
+        }
+
+        updateModeVisibility(p.mode)
+
+        mode.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                updateModeVisibility(position)
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+
         val delay = number(b, "Preparation in seconds (0–600)", p.delaySeconds)
-        val interval = number(b, "Interval in minutes (1–300)", p.intervalMinutes)
-        val startSound = select(b, "Start signal", Routine.SOUNDS, p.startSound)
-        val startCount = number(b, "Number of start strikes (0–10)", p.startCount)
-        val endSound = select(b, "End signal", Routine.SOUNDS, p.endSound)
-        val endCount = number(b, "Number of end strikes (0–10)", p.endCount)
-        val intervalSound = select(b, "Interval signal", Routine.SOUNDS, p.intervalSound)
-        val intervalCount = number(b, "Number of interval strikes (0-10)", p.intervalCount)
-        val volume = number(b, "Volume percent (0–100)", p.volume)
+
+        val startGroup = LinearLayout(this)
+        startGroup.orientation = LinearLayout.VERTICAL
+        startGroup.setPadding(dp(12), dp(10), dp(12), dp(10))
+        startGroup.setBackground(panel(CARD))
+        val startGroupParams = LinearLayout.LayoutParams(-1, -2)
+        startGroupParams.setMargins(0, dp(8), 0, dp(8))
+        b.addView(startGroup, startGroupParams)
+
+        val startSound = select(startGroup, "Start signal", Routine.SOUNDS, p.startSound)
+        val startCount = number(startGroup, "Number of start strikes (0–10)", p.startCount)
+
+        val endGroup = LinearLayout(this)
+        endGroup.orientation = LinearLayout.VERTICAL
+        endGroup.setPadding(dp(12), dp(10), dp(12), dp(10))
+        endGroup.setBackground(panel(CARD))
+        val endGroupParams = LinearLayout.LayoutParams(-1, -2)
+        endGroupParams.setMargins(0, dp(8), 0, dp(8))
+        b.addView(endGroup, endGroupParams)
+
+        val endSound = select(endGroup, "End signal", Routine.SOUNDS, p.endSound)
+        val endCount = number(endGroup, "Number of end strikes (0–10)", p.endCount)
+
+        val intervalGroup = LinearLayout(this)
+        intervalGroup.orientation = LinearLayout.VERTICAL
+        intervalGroup.setPadding(dp(12), dp(10), dp(12), dp(10))
+        intervalGroup.setBackground(panel(CARD))
+        val intervalGroupParams = LinearLayout.LayoutParams(-1, -2)
+        intervalGroupParams.setMargins(0, dp(8), 0, dp(8))
+        b.addView(intervalGroup, intervalGroupParams)
+
+        val interval = number(intervalGroup, "Interval signal in minutes (1–300)", p.intervalMinutes)
+        val intervalSound = select(intervalGroup, "Interval signal", Routine.SOUNDS, p.intervalSound)
+        val intervalCount = number(intervalGroup, "Number of interval strikes (0-10)", p.intervalCount)
+
         val sound = check(b, "Enable sounds", p.sound)
         val vibration = check(b, "Vibrate on signals", p.vibration)
         val shake = check(b, "Shake to play mokugyo", p.shake)
-        val loop = check(b, "Repeat background audio", p.loop)
+
+        val backgroundAudioGroup = LinearLayout(this)
+        backgroundAudioGroup.orientation = LinearLayout.VERTICAL
+        backgroundAudioGroup.setPadding(dp(12), dp(10), dp(12), dp(10))
+        backgroundAudioGroup.setBackground(panel(CARD))
+        val backgroundAudioGroupParams = LinearLayout.LayoutParams(-1, -2)
+        backgroundAudioGroupParams.setMargins(0, dp(8), 0, dp(8))
+        b.addView(backgroundAudioGroup, backgroundAudioGroupParams)
+        backgroundAudioGroup.addView(text("Background audio", 16, INK))
+
+        val volume = slider(backgroundAudioGroup, "Volume", 0, 100, p.volume)
+        val loop = check(backgroundAudioGroup, "Repeat background audio", p.loop)
         val hasAudio = p.audio.trim().isNotEmpty()
         val audio = text(
             getAudioFileName(p.audio),
             14,
             MUTED
         )
-        b.addView(audio)
+        backgroundAudioGroup.addView(audio)
         val collect = Runnable {
             p.name = name.getText().toString().trim { it <= ' ' }
             require(!(p.name.isEmpty() || p.name.length > 200)) { "Enter a name of 1–200 characters." }
             p.mode = mode.getSelectedItemPosition()
-            p.minutes = read(minutes, 1, 1200, "Duration")
+            p.minutes = if (p.mode == 0) read(minutes, 1, 1200, "Duration") else (minutes.text.toString().toIntOrNull() ?: p.minutes)
             p.delaySeconds = read(delay, 0, 600, "Preparation")
             p.intervalMinutes = read(interval, 1, 300, "Interval")
             p.startSound = startSound.getSelectedItemPosition()
@@ -1071,7 +1143,7 @@ class MainActivity : Activity() {
             p.startCount = read(startCount, 0, 10, "Start strikes")
             p.endCount = read(endCount, 0, 10, "End strikes")
             p.intervalCount = read(intervalCount, 0, 10, "Interval strikes")
-            p.volume = read(volume, 0, 100, "Volume")
+            p.volume = volume.progress
             p.sound = sound.isChecked()
             p.vibration = vibration.isChecked()
             p.shake = shake.isChecked()
@@ -1112,7 +1184,7 @@ class MainActivity : Activity() {
 
         audioActions.addView(chooseAudioButton, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, dp(6), dp(4), dp(6)) })
         audioActions.addView(removeAudioButton, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(4), dp(6), 0, dp(6)) })
-        b.addView(audioActions)
+        backgroundAudioGroup.addView(audioActions)
         dialog.setOnShowListener(OnShowListener { d: DialogInterface? ->
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(
                 View.OnClickListener { v: View? ->
@@ -1566,7 +1638,7 @@ class MainActivity : Activity() {
             row.addView(text((amount / 60000).toString() + " m", 12, MUTED))
             stats.addView(row)
         }
-        val addPreviousMeditation = command("Add a Previous Meditation...", Runnable { this.manualLog() })
+        val addPreviousMeditation = command("Add a previous meditation...", Runnable { this.manualLog() })
         setButtonIcon(addPreviousMeditation, R.drawable.ic_add)
         val entries: MutableList<JSONObject> = ArrayList<JSONObject>()
         for (i in 0..<a.length()) entries.add(a.getJSONObject(i))
