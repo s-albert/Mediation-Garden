@@ -13,10 +13,10 @@ Each profile has a stable UUID string `id`, a non-empty name of at most 200 char
 | Field | Meaning / accepted range |
 |---|---|
 | `mode` | 0–2: Duration, Open end, Until time. |
-| `minutes` | 1–1440. |
+| `minutes` | 1–1200. |
 | `untilHour`, `untilMinute` | 0–23 and 0–59. |
-| `delaySeconds` | 0–3600. |
-| `intervalMinutes` | 1–1440. |
+| `delaySeconds` | 0–600. |
+| `intervalMinutes` | 1–300. |
 | `startSound`, `endSound`, `intervalSound` | 0–4, mapped to five bundled recordings. |
 | `startCount`, `endCount`, `intervalCount` | 0–10. |
 | `volume` | 0–100. |

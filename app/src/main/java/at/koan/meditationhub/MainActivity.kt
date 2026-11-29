@@ -23,6 +23,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.OpenableColumns
 import android.text.InputType
 import android.view.Gravity
 import android.view.KeyEvent
@@ -354,7 +355,7 @@ class MainActivity : Activity() {
         nav.orientation = LinearLayout.HORIZONTAL
         nav.setPadding(dp(2), dp(4), dp(2), dp(4))
 
-        val tabs = arrayOf("Timer", "Routines", "Chants", "Logbook", "Zen Garden")
+        val tabs = arrayOf("Timer", "Routines", "Chants", "Logbook", "Garden")
         val icons = intArrayOf(
             R.drawable.ic_meditation,
             R.drawable.ic_tune,
@@ -383,7 +384,7 @@ class MainActivity : Activity() {
         root.requestApplyInsets()
         try {
             when (name) {
-                "Zen Garden" -> zenGarden()
+                "Garden" -> zenGarden()
                 "Routines" -> routines()
                 "Chants" -> chants()
                 "Logbook" -> logs()
@@ -992,12 +993,36 @@ class MainActivity : Activity() {
         throw IllegalArgumentException(label + " must be between " + min + " and " + max + ".")
     }
 
+    private fun getAudioFileName(uriString: String): String {
+        if (uriString.trim().isEmpty()) return "No background audio selected"
+        try {
+            val uri = Uri.parse(uriString)
+            if (uri.scheme == "content") {
+                contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                        if (nameIndex != -1) {
+                            val name = cursor.getString(nameIndex)
+                            if (!name.isNullOrBlank()) return name
+                        }
+                    }
+                }
+            }
+            val lastSegment = uri.lastPathSegment
+            if (!lastSegment.isNullOrBlank()) {
+                return lastSegment.substringAfterLast('/')
+            }
+        } catch (ignored: Exception) {
+        }
+        return "Background audio selected"
+    }
+
     private fun editRoutine(p: Routine, isNew: Boolean) {
         editing = p
         val b = form()
         val name = field(b, "Routine name", p.name, InputType.TYPE_CLASS_TEXT)
         val mode = select(b, "Meditation mode", Routine.MODES, p.mode)
-        val minutes = number(b, "Duration in minutes (1–1440)", p.minutes)
+        val minutes = number(b, "Duration in minutes (1–1200)", p.minutes)
         val until = button(
             String.format(
                 Locale.getDefault(),
@@ -1013,21 +1038,22 @@ class MainActivity : Activity() {
             }, p.untilHour, p.untilMinute, true).show()
         })
         b.addView(until)
-        val delay = number(b, "Preparation in seconds (0–3600)", p.delaySeconds)
-        val interval = number(b, "Interval in minutes (1–1440)", p.intervalMinutes)
+        val delay = number(b, "Preparation in seconds (0–600)", p.delaySeconds)
+        val interval = number(b, "Interval in minutes (1–300)", p.intervalMinutes)
         val startSound = select(b, "Start signal", Routine.SOUNDS, p.startSound)
-        val startCount = number(b, "Start strikes (0–10)", p.startCount)
+        val startCount = number(b, "Number of start strikes (0–10)", p.startCount)
         val endSound = select(b, "End signal", Routine.SOUNDS, p.endSound)
-        val endCount = number(b, "End strikes (0–10)", p.endCount)
+        val endCount = number(b, "Number of end strikes (0–10)", p.endCount)
         val intervalSound = select(b, "Interval signal", Routine.SOUNDS, p.intervalSound)
-        val intervalCount = number(b, "Interval strikes (0 disables interval)", p.intervalCount)
+        val intervalCount = number(b, "Number of interval strikes (0-10)", p.intervalCount)
         val volume = number(b, "Volume percent (0–100)", p.volume)
         val sound = check(b, "Enable sounds", p.sound)
         val vibration = check(b, "Vibrate on signals", p.vibration)
         val shake = check(b, "Shake to play mokugyo", p.shake)
         val loop = check(b, "Repeat background audio", p.loop)
+        val hasAudio = p.audio.trim().isNotEmpty()
         val audio = text(
-            if (p.audio.isEmpty()) "No background audio selected" else "Background audio selected",
+            getAudioFileName(p.audio),
             14,
             MUTED
         )
@@ -1036,9 +1062,9 @@ class MainActivity : Activity() {
             p.name = name.getText().toString().trim { it <= ' ' }
             require(!(p.name.isEmpty() || p.name.length > 200)) { "Enter a name of 1–200 characters." }
             p.mode = mode.getSelectedItemPosition()
-            p.minutes = read(minutes, 1, 1440, "Duration")
-            p.delaySeconds = read(delay, 0, 3600, "Preparation")
-            p.intervalMinutes = read(interval, 1, 1440, "Interval")
+            p.minutes = read(minutes, 1, 1200, "Duration")
+            p.delaySeconds = read(delay, 0, 600, "Preparation")
+            p.intervalMinutes = read(interval, 1, 300, "Interval")
             p.startSound = startSound.getSelectedItemPosition()
             p.endSound = endSound.getSelectedItemPosition()
             p.intervalSound = intervalSound.getSelectedItemPosition()
@@ -1059,7 +1085,10 @@ class MainActivity : Activity() {
                     DialogInterface.OnClickListener { d: DialogInterface?, w: Int ->
                         editing = null
                     }).setPositiveButton("Save", null).create()
-        b.addView(button("Choose background audio", Runnable {
+        val audioActions = LinearLayout(this)
+        audioActions.orientation = LinearLayout.HORIZONTAL
+
+        val chooseAudioButton = button("Select...", Runnable {
             try {
                 collect.run()
                 dialog.dismiss()
@@ -1067,11 +1096,23 @@ class MainActivity : Activity() {
             } catch (e: Exception) {
                 toast(e.message)
             }
-        }))
-        b.addView(button("Remove background audio", Runnable {
+        })
+        setButtonIcon(chooseAudioButton, R.drawable.ic_edit)
+
+        val removeAudioButton = button("Remove", Runnable {})
+        setButtonIcon(removeAudioButton, R.drawable.ic_delete)
+        removeAudioButton.setOnClickListener(View.OnClickListener { v: View? ->
             p.audio = ""
-            audio.setText("No background audio selected")
-        }))
+            audio.setText(getAudioFileName(p.audio))
+            removeAudioButton.isEnabled = false
+            removeAudioButton.alpha = 0.5f
+        })
+        removeAudioButton.isEnabled = hasAudio
+        removeAudioButton.alpha = if (hasAudio) 1f else 0.5f
+
+        audioActions.addView(chooseAudioButton, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(0, dp(6), dp(4), dp(6)) })
+        audioActions.addView(removeAudioButton, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(4), dp(6), 0, dp(6)) })
+        b.addView(audioActions)
         dialog.setOnShowListener(OnShowListener { d: DialogInterface? ->
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(
                 View.OnClickListener { v: View? ->
@@ -1613,7 +1654,7 @@ class MainActivity : Activity() {
     private fun manualLog() {
         val b = form()
         val name = field(b, "Practice name", "Meditation", InputType.TYPE_CLASS_TEXT)
-        val minutes = number(b, "Minutes (1–1440)", 30)
+        val minutes = number(b, "Minutes (1–1200)", 30)
         val date = arrayOf<LocalDateTime?>(LocalDateTime.now().withSecond(0).withNano(0))
         val pick = button(date[0].toString(), Runnable {})
         pick.setOnClickListener(View.OnClickListener { v: View? ->
@@ -1632,7 +1673,7 @@ class MainActivity : Activity() {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(
                 View.OnClickListener { w: View? ->
                     try {
-                        val duration = read(minutes, 1, 1440, "Minutes") * 60000L
+                        val duration = read(minutes, 1, 1200, "Minutes") * 60000L
                         val start =
                             date[0]!!.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
                         require(start <= System.currentTimeMillis()) { "Choose a date in the past." }
