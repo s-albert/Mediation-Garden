@@ -128,69 +128,158 @@ class LogbookScreen(
         actions.addView(deleteAll, deleteParams)
         content.addView(actions, LinearLayout.LayoutParams(-1, -2))
 
-        val entries = (0 until a.length())
+        val allLogs = (0 until a.length())
             .mapNotNull { a.optJSONObject(it) }
             .sortedByDescending { it.optLong("start") }
 
-        if (entries.isEmpty()) ui.note(content, "Your first session will appear here.")
-        for (e in entries) {
-            val b = ui.card(content)
-            b.addView(ui.text(e.optString("name"), 20, UiHelpers.INK))
-            val `when` =
-                Instant.ofEpochMilli(e.optLong("start")).atZone(ZoneId.systemDefault()).format(
-                    DateTimeFormatter.ofPattern("EEE, d MMM yyyy · HH:mm")
-                )
-            b.addView(
-                ui.text(
-                    `when` + "\n" + MeditationService.format(e.optLong("duration")) + " · " + (if (e.optBoolean("completed")) "Completed" else "Ended early / open end"),
-                    15, UiHelpers.MUTED
-                )
-            )
-            if (e.optString("notes").isNotEmpty()) b.addView(ui.text(e.optString("notes"), 16, UiHelpers.INK))
-            val notesBtn = ui.button("Notes", Runnable {
-                val form = ui.form()
-                val notes = ui.field(
-                    form, "Notes", e.optString("notes"),
-                    InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-                )
-                AlertDialog.Builder(host).setTitle("Meditation session notes").setView(ui.scroll(form))
-                    .setNegativeButton("Cancel", null).setPositiveButton(
-                        "Save",
-                        DialogInterface.OnClickListener { _, _ ->
-                            try {
-                                val fresh = store.logs()
-                                for (k in 0..<fresh.length()) if (fresh.getJSONObject(k)
-                                        .getString("id") == e.getString("id")
-                                ) fresh.getJSONObject(k).put("notes", notes.text.toString())
-                                store.saveLogs(fresh)
-                                host.show("Logbook")
-                            } catch (ex: Exception) {
-                                host.toast(ex.message)
-                            }
-                        }).show()
-            })
-            val entryActions = LinearLayout(host)
-            entryActions.orientation = LinearLayout.HORIZONTAL
-            val notesParams = LinearLayout.LayoutParams(0, -2, 1f)
-            notesParams.setMargins(0, ui.dp(6), ui.dp(4), ui.dp(6))
-            entryActions.addView(notesBtn, notesParams)
+        val recordedDates = allLogs
+            .map { e ->
+                Instant.ofEpochMilli(e.optLong("start"))
+                    .atZone(ZoneId.systemDefault())
+                    .toLocalDate()
+            }
+            .distinct()
+            .sorted()
 
-            val deleteBtn = ui.button("Delete", Runnable {
-                AlertDialog.Builder(host).setTitle("Delete this meditation entry?")
-                    .setNegativeButton("Cancel", null)
-                    .setPositiveButton(
-                        "Delete",
-                        DialogInterface.OnClickListener { _, _ ->
-                            host.remove("log", e.optString("id"))
-                            host.show("Logbook")
-                        }).show()
-            })
-            val entryDeleteParams = LinearLayout.LayoutParams(0, -2, 1f)
-            entryDeleteParams.setMargins(ui.dp(4), ui.dp(6), 0, ui.dp(6))
-            entryActions.addView(deleteBtn, entryDeleteParams)
-            ui.iconOnlyButtons(listOf(notesBtn to R.drawable.ic_edit, deleteBtn to R.drawable.ic_delete))
-            b.addView(entryActions, LinearLayout.LayoutParams(-1, -2))
+        var selectedDate = selectedDateFilter ?: (recordedDates.lastOrNull() ?: LocalDate.now())
+
+        lateinit var renderEntries: () -> Unit
+
+        val filterRow = LinearLayout(host)
+        filterRow.orientation = LinearLayout.HORIZONTAL
+        filterRow.gravity = Gravity.CENTER_VERTICAL
+
+        val prevDayBtn = ui.button("<", Runnable {
+            val prevDate = recordedDates.lastOrNull { it < selectedDate }
+            if (prevDate != null) {
+                selectedDate = prevDate
+                selectedDateFilter = selectedDate
+                renderEntries()
+            }
+        })
+
+        val datePickerBtn = ui.button("", Runnable {})
+        ui.setButtonIcon(datePickerBtn, R.drawable.ic_calendar)
+
+        val nextDayBtn = ui.button(">", Runnable {
+            val nextDate = recordedDates.firstOrNull { it > selectedDate }
+            if (nextDate != null) {
+                selectedDate = nextDate
+                selectedDateFilter = selectedDate
+                renderEntries()
+            }
+        })
+
+        val prevParams = LinearLayout.LayoutParams(ui.dp(48), -2)
+        prevParams.setMargins(0, ui.dp(6), ui.dp(2), ui.dp(6))
+        filterRow.addView(prevDayBtn, prevParams)
+
+        val dateParams = LinearLayout.LayoutParams(0, -2, 1f)
+        dateParams.setMargins(ui.dp(2), ui.dp(6), ui.dp(2), ui.dp(6))
+        filterRow.addView(datePickerBtn, dateParams)
+
+        val nextParams = LinearLayout.LayoutParams(ui.dp(48), -2)
+        nextParams.setMargins(ui.dp(2), ui.dp(6), 0, ui.dp(6))
+        filterRow.addView(nextDayBtn, nextParams)
+
+        content.addView(filterRow, LinearLayout.LayoutParams(-1, -2))
+
+        val entriesContainer = LinearLayout(host)
+        entriesContainer.orientation = LinearLayout.VERTICAL
+        content.addView(entriesContainer, LinearLayout.LayoutParams(-1, -2))
+
+        renderEntries = {
+            entriesContainer.removeAllViews()
+
+            val prevDate = recordedDates.lastOrNull { it < selectedDate }
+            val nextDate = recordedDates.firstOrNull { it > selectedDate }
+
+            prevDayBtn.isEnabled = (prevDate != null)
+            prevDayBtn.alpha = if (prevDate != null) 1f else 0.5f
+
+            nextDayBtn.isEnabled = (nextDate != null)
+            nextDayBtn.alpha = if (nextDate != null) 1f else 0.5f
+
+            val filtered = allLogs.filter { e ->
+                val day = Instant.ofEpochMilli(e.optLong("start"))
+                    .atZone(ZoneId.systemDefault()).toLocalDate()
+                day == selectedDate
+            }
+
+            datePickerBtn.text = selectedDate.format(DateTimeFormatter.ofPattern("EEE, d MMM yyyy"))
+
+            if (filtered.isEmpty()) {
+                ui.note(entriesContainer, "No meditation entries for ${selectedDate.format(DateTimeFormatter.ofPattern("d MMM yyyy"))}.")
+            } else {
+                for (e in filtered) {
+                    val b = ui.card(entriesContainer)
+                    b.addView(ui.text(e.optString("name"), 20, UiHelpers.INK))
+                    val `when` = Instant.ofEpochMilli(e.optLong("start"))
+                        .atZone(ZoneId.systemDefault())
+                        .format(DateTimeFormatter.ofPattern("EEE, d MMM yyyy · HH:mm"))
+                    b.addView(
+                        ui.text(
+                            `when` + "\n" + MeditationService.format(e.optLong("duration")) + " · " + (if (e.optBoolean("completed")) "Completed" else "Ended early / open end"),
+                            15, UiHelpers.MUTED
+                        )
+                    )
+                    if (e.optString("notes").isNotEmpty()) b.addView(ui.text(e.optString("notes"), 16, UiHelpers.INK))
+                    val notesBtn = ui.button("Notes", Runnable {
+                        val form = ui.form()
+                        val notes = ui.field(
+                            form, "Notes", e.optString("notes"),
+                            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                        )
+                        AlertDialog.Builder(host).setTitle("Meditation session notes").setView(ui.scroll(form))
+                            .setNegativeButton("Cancel", null).setPositiveButton(
+                                "Save",
+                                DialogInterface.OnClickListener { _, _ ->
+                                    try {
+                                        val fresh = store.logs()
+                                        for (k in 0..<fresh.length()) if (fresh.getJSONObject(k)
+                                                .getString("id") == e.getString("id")
+                                        ) fresh.getJSONObject(k).put("notes", notes.text.toString())
+                                        store.saveLogs(fresh)
+                                        host.show("Logbook")
+                                    } catch (ex: Exception) {
+                                        host.toast(ex.message)
+                                    }
+                                }).show()
+                    })
+                    val entryActions = LinearLayout(host)
+                    entryActions.orientation = LinearLayout.HORIZONTAL
+                    val notesParams = LinearLayout.LayoutParams(0, -2, 1f)
+                    notesParams.setMargins(0, ui.dp(6), ui.dp(4), ui.dp(6))
+                    entryActions.addView(notesBtn, notesParams)
+
+                    val deleteBtn = ui.button("Delete", Runnable {
+                        AlertDialog.Builder(host).setTitle("Delete this meditation entry?")
+                            .setNegativeButton("Cancel", null)
+                            .setPositiveButton(
+                                "Delete",
+                                DialogInterface.OnClickListener { _, _ ->
+                                    host.remove("log", e.optString("id"))
+                                    host.show("Logbook")
+                                }).show()
+                    })
+                    val entryDeleteParams = LinearLayout.LayoutParams(0, -2, 1f)
+                    entryDeleteParams.setMargins(ui.dp(4), ui.dp(6), 0, ui.dp(6))
+                    entryActions.addView(deleteBtn, entryDeleteParams)
+                    ui.iconOnlyButtons(listOf(notesBtn to R.drawable.ic_edit, deleteBtn to R.drawable.ic_delete))
+                    b.addView(entryActions, LinearLayout.LayoutParams(-1, -2))
+                }
+            }
         }
+
+        datePickerBtn.setOnClickListener {
+            DatePickerDialog(host, { _, y, m, d ->
+                selectedDate = LocalDate.of(y, m + 1, d)
+                selectedDateFilter = selectedDate
+                renderEntries()
+            }, selectedDate.year, selectedDate.monthValue - 1, selectedDate.dayOfMonth).show()
+        }
+
+        renderEntries()
     }
 
     private fun manualLog() {
@@ -220,6 +309,7 @@ class LogbookScreen(
                     require(start <= System.currentTimeMillis()) { "Choose a date in the past." }
                     require(name.text.toString().trim { it <= ' ' }.isNotEmpty()) { "Enter a practice name." }
                     store.addLog(name.text.toString().trim { it <= ' ' }, start, duration, true)
+                    selectedDateFilter = date[0]!!.toLocalDate()
                     dialog.dismiss()
                     host.show("Logbook")
                 } catch (e: Exception) {
@@ -228,5 +318,9 @@ class LogbookScreen(
             }
         })
         dialog.show()
+    }
+
+    companion object {
+        private var selectedDateFilter: LocalDate? = null
     }
 }

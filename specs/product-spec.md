@@ -24,7 +24,7 @@ The user can start a session from a saved profile in one of three modes:
 - **Open end:** continue until the user stops the session.
 - **Until time:** end at the next occurrence of a selected local time. If preparation would finish at or after that target, use the following day.
 
-Routines can configure a preparation delay, start/end/interval sounds and repeat counts, fixed interval duration, volume, vibration, local/background audio, audio looping, and shake-to-play-mokugyo behavior. Sound and vibration can be disabled. Five bundled recordings provide small and large singing bowls, woodblock, mokugyo, and mokugyo crescendo.
+Routines can configure a preparation delay, start/end/interval sounds and repeat counts, fixed interval duration, volume, vibration, local/background audio, audio looping, and shake-to-play-mokugyo behavior. Sound and vibration can be disabled. Five bundled recordings provide small and large singing bowls, woodblock, mokugyo, and mokugyo crescendo. Sound signal preview buttons display custom vector icons (Tiny singing bowl "u", Big singing bowl "U", Woodblock "=").
 
 Preparation and paused time do not count toward meditation time. Losing audio focus pauses the session. The foreground notification provides pause, resume, and stop controls. A user-started session can continue while the screen is locked. Starting and ending signals follow each profile's configured settings.
 
@@ -52,6 +52,12 @@ Users can maintain chants, import and export UTF-8 `.txt` files, read chant text
 ### 3.4 Logbook
 
 The app automatically records eligible sessions and supports adding manual meditation entries, notes, single-entry deletion, bulk deletion of all entries via a "Delete all" action (with confirmation dialog), totals, streaks, and daily activity bars. Individual log entry cards display icon-only action buttons for Notes and Delete. Logs have stable IDs and retain session name, start time, duration, completion status, and notes.
+
+The logbook includes a calendar date filter under the top actions:
+- Middle button displays selected date with calendar icon (`ic_calendar`) and opens `DatePickerDialog`.
+- `<` and `>` buttons jump directly to the previous and next dates with recorded meditation entries (disabled when no earlier or later practice days exist).
+- Adding a manual meditation automatically jumps the filter to that session's date so the newly added entry is immediately visible.
+- Log entries are ordered by start timestamp descending (most recent first).
 
 ### 3.5 Zen Garden
 
