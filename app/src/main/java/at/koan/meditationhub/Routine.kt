@@ -70,19 +70,19 @@ class Routine {
     companion object {
         val MODES: Array<String> = arrayOf("Duration", "Open end", "Until...")
         val SOUNDS: Array<String> = arrayOf(
-            "Small singing bowl",
+            "Tiny singing bowl",
             "Big singing bowl",
-            "Woodblock",
+            "Mokugyo crescendo",
             "Mokugyo single-beat",
-            "Mokugyo crescendo"
+            "Woodblock"
         )
         @JvmField
         val FILES: Array<String> = arrayOf(
             "BellHigh.wav",
             "Bell.wav",
-            "Wood.wav",
+            "mokugyocres.wav",
             "Mokugyo.wav",
-            "mokugyocres.wav"
+            "Wood.wav"
         )
 
         @Throws(JSONException::class)

@@ -33,23 +33,29 @@ Sessions shorter than one second are omitted from history. Stopping an open-ende
 ### 3.2 Routines and sequences
 
 - Routines can be saved and reused, with per-routine timer and sound settings.
+- Top actions include "New Routine..." and "Delete all" (with confirmation "Do you really want to delete all routines?", disabled when no routines exist).
+- Individual routine cards display icon-only action buttons for Start, Edit, and Delete.
 - A first run creates a short duration profile and an open-ended profile.
 - The sequence builder combines up to 20 saved duration profiles in order. Sequence steps must use duration mode.
+- The sequence builder modal features an inline routine picker with an icon-only Add button, a grouped Routine Steps section where the last step entry has an icon-only Remove button to its right, a "Clear the whole sequence" button (disabled when empty, asking "Are you sure to clear the whole sequence?"), and "Back" / "Start" dialog buttons.
 - The sequence builder is gated by the non-consumable Google Play product `sequence_builder`.
 - Ownership is queried through Google Play when opening the feature and refreshed when the activity resumes. Pending purchases remain locked until confirmed; eligible purchases are acknowledged before unlock.
 - Sequence entitlement is not included in backups and is not stored as a local entitlement.
 
 ### 3.3 Chants
 
-Users can maintain chants, import and export UTF-8 `.txt` files, read chant text, adjust font size with a slider, and adjust the mokugyo rhythm (10–180 BPM) via a dedicated group slider and single-beat or start/stop rhythm controls while reading. Chant rhythm and preview audio stop when leaving the reading view. The meditation timer continues independently.
+Users can maintain chants, import and export UTF-8 `.txt` files, read chant text, adjust font size with a slider, and adjust the mokugyo rhythm (10–180 BPM) via a dedicated group slider and single-beat or start/stop rhythm controls in one row with icons while reading.
+- Top action row includes "New...", "Import...", and "Delete all" (with confirmation "Do you really want to delete all chants?", disabled when no chants exist).
+- Chant cards display a single row of icon-only action buttons for Read, Edit, Export Text..., and Delete.
+- Chant rhythm and preview audio stop when leaving the reading view. The meditation timer continues independently.
 
 ### 3.4 Logbook
 
-The app automatically records eligible sessions and supports adding manual meditation entries, notes, single-entry deletion, bulk deletion of all entries via a "Delete all" action, totals, streaks, and daily activity bars. Logs have stable IDs and retain session name, start time, duration, completion status, and notes.
+The app automatically records eligible sessions and supports adding manual meditation entries, notes, single-entry deletion, bulk deletion of all entries via a "Delete all" action (with confirmation dialog), totals, streaks, and daily activity bars. Individual log entry cards display icon-only action buttons for Notes and Delete. Logs have stable IDs and retain session name, start time, duration, completion status, and notes.
 
 ### 3.5 Zen Garden
 
-The Zen Garden tab provides touch-based Rake, Stone, and Grass tools. Users can draw rake grooves, add stones by drawing a closed outline, and size grass patches by dragging. Rake settings include teeth, spacing, and angle. Undo and redo span all tools; New clears the garden after confirmation.
+The Zen Garden tab provides touch-based Rake, Stone, and Grass tools. Users can draw rake grooves, add stones by drawing a closed outline, and size grass patches by dragging. Rake settings include teeth, spacing, and angle. Undo, Redo, New, Rake Options, and 3D AI buttons use icon-only actions with accessibility descriptions. New clears the garden after confirmation.
 
 Garden drawing, history, and rake settings persist locally across navigation, rotation, and app restarts. Coordinates scale with the view size. A second finger can align the rake to the line between two fingers; lifting either finger continues the same drawing action at the last orientation. Garden data is separate from the profile/chant/logbook JSON backup.
 
@@ -68,4 +74,3 @@ Garden drawing, history, and rake settings persist locally across navigation, ro
 - Import of Windows Phone XML/profile/database backups.
 - Windows VR integration, clipboard photography, and XML garden preferences.
 - Server-side Google Play purchase-token verification and refund notifications.
-

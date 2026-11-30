@@ -83,7 +83,15 @@ class Store(c: Context) {
     }
 
     fun saveLogs(a: JSONArray) {
-        save("logs", a)
+        val list = mutableListOf<JSONObject>()
+        for (i in 0 until a.length()) {
+            val obj = a.optJSONObject(i)
+            if (obj != null) list.add(obj)
+        }
+        list.sortByDescending { it.optLong("start") }
+        val sorted = JSONArray()
+        for (obj in list) sorted.put(obj)
+        save("logs", sorted)
     }
 
     private fun save(key: String?, a: JSONArray) {
@@ -118,8 +126,16 @@ class Store(c: Context) {
                 throw IllegalStateException(e)
             }
         }
+        val list = mutableListOf<JSONObject>()
+        for (i in 0 until a.length()) {
+            val obj = a.optJSONObject(i)
+            if (obj != null) list.add(obj)
+        }
+        list.sortByDescending { it.optLong("start") }
+        val sorted = JSONArray()
+        for (obj in list) sorted.put(obj)
         check(
-            prefs.edit().putString("logs", a.toString()).remove("pendingName")
+            prefs.edit().putString("logs", sorted.toString()).remove("pendingName")
                 .remove("pendingStart")
                 .remove("pendingDuration").commit()
         ) { "Could not save session" }
