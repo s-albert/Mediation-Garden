@@ -116,7 +116,13 @@ class TimerScreen(
                 bells.addView(row, rowParams)
             }
             val btn = ui.button(Routine.SOUNDS[sound], Runnable { host.triggerSound(sound) })
-            ui.setButtonIcon(btn, R.drawable.ic_meditation)
+            val iconRes = when (sound) {
+                0 -> R.drawable.ic_bowl_small
+                1 -> R.drawable.ic_bowl_large
+                4 -> R.drawable.ic_woodblock
+                else -> R.drawable.ic_meditation
+            }
+            ui.setButtonIcon(btn, iconRes)
             val lp = LinearLayout.LayoutParams(0, -2, 1f)
             lp.setMargins(if (sound % 2 == 0) 0 else ui.dp(4), 0, if (sound % 2 == 0) ui.dp(4) else 0, 0)
             row?.addView(btn, lp)
