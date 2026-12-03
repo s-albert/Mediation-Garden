@@ -63,6 +63,12 @@ The logbook includes a calendar date filter under the top actions:
 
 The Zen Garden tab provides touch-based Rake, Stone, and Grass tools. Users can draw rake grooves, add stones by drawing a closed outline, and size grass patches by dragging. Rake settings include teeth, spacing, and angle. Undo, Redo, New, Rake Options, and 3D AI buttons use icon-only actions with accessibility descriptions. New clears the garden after confirmation.
 
+Zen Garden 3D AI features:
+- In 2D mode, the canvas height is `480dp`. In 3D AI mode, the view height reduces to `320dp` with full width (`CENTER_CROP`) and top/bottom margin padding (`16dp`).
+- The "Back to 2D" button is positioned above the 3D image view.
+- The image change request prompt input and "AI" refinement button are positioned directly below the 3D image view.
+- Below the AI prompt controls, a dedicated action row provides "Export as PNG..." and "Export as JPG..." buttons with export icons (`ic_export`).
+
 Garden drawing, history, and rake settings persist locally across navigation, rotation, and app restarts. Coordinates scale with the view size. A second finger can align the rake to the line between two fingers; lifting either finger continues the same drawing action at the last orientation. Garden data is separate from the profile/chant/logbook JSON backup.
 
 ## 4. Backup and privacy behavior

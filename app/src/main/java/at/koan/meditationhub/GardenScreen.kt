@@ -136,20 +136,59 @@ class GardenScreen(
         val savedAiImageFile = File(host.filesDir, "zen_garden_ai.png")
         val gardenContainer = FrameLayout(host)
         val gardenParams = LinearLayout.LayoutParams(-1, ui.dp(480))
-        gardenParams.topMargin = ui.dp(12)
+        gardenParams.setMargins(0, ui.dp(12), 0, ui.dp(12))
 
         val imageView3d = ImageView(host)
-        imageView3d.scaleType = ImageView.ScaleType.FIT_CENTER
+        imageView3d.scaleType = ImageView.ScaleType.CENTER_CROP
         imageView3d.visibility = View.GONE
 
-        val imageControls = LinearLayout(host)
-        imageControls.orientation = LinearLayout.HORIZONTAL
-        imageControls.gravity = Gravity.CENTER_VERTICAL
-        imageControls.visibility = View.GONE
+        val topControls = LinearLayout(host)
+        topControls.orientation = LinearLayout.HORIZONTAL
+        topControls.gravity = Gravity.CENTER_VERTICAL
+        topControls.visibility = View.GONE
+
+        val refineControls = LinearLayout(host)
+        refineControls.orientation = LinearLayout.HORIZONTAL
+        refineControls.gravity = Gravity.CENTER_VERTICAL
+        refineControls.visibility = View.GONE
+
+        val exportRow = LinearLayout(host)
+        exportRow.orientation = LinearLayout.HORIZONTAL
+        exportRow.visibility = View.GONE
+
+        val exportPngBtn = ui.button("Export as PNG...", Runnable {
+            if (savedAiImageFile.exists()) {
+                host.createDocument(GARDEN_EXPORT, "image/png", "ZenGarden-3D.png")
+            } else {
+                host.toast("No 3D image to export.")
+            }
+        })
+        ui.setButtonIcon(exportPngBtn, R.drawable.ic_export)
+
+        val exportJpgBtn = ui.button("Export as JPG...", Runnable {
+            if (savedAiImageFile.exists()) {
+                host.createDocument(GARDEN_EXPORT_JPG, "image/jpeg", "ZenGarden-3D.jpg")
+            } else {
+                host.toast("No 3D image to export.")
+            }
+        })
+        ui.setButtonIcon(exportJpgBtn, R.drawable.ic_export)
+
+        val pngParams = LinearLayout.LayoutParams(0, -2, 1f)
+        pngParams.setMargins(0, ui.dp(8), ui.dp(4), 0)
+        exportRow.addView(exportPngBtn, pngParams)
+
+        val jpgParams = LinearLayout.LayoutParams(0, -2, 1f)
+        jpgParams.setMargins(ui.dp(4), ui.dp(8), 0, 0)
+        exportRow.addView(exportJpgBtn, jpgParams)
 
         val backToCanvasBtn = ui.button("Back to 2D", Runnable {
+            gardenParams.height = ui.dp(480)
+            gardenContainer.layoutParams = gardenParams
             imageView3d.visibility = View.GONE
-            imageControls.visibility = View.GONE
+            topControls.visibility = View.GONE
+            refineControls.visibility = View.GONE
+            exportRow.visibility = View.GONE
             tools.visibility = View.VISIBLE
             garden.visibility = View.VISIBLE
             toolRow.visibility = View.VISIBLE
@@ -157,20 +196,20 @@ class GardenScreen(
         })
         val imageBackParams = LinearLayout.LayoutParams(ui.dp(60), -2)
         imageBackParams.setMargins(0, ui.dp(8), ui.dp(4), 0)
-        imageControls.addView(backToCanvasBtn, imageBackParams)
+        topControls.addView(backToCanvasBtn, imageBackParams)
 
         val promptInput = EditText(host)
         promptInput.hint = "Image change request>"
         promptInput.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         promptInput.setSingleLine(true)
-        val promptParams = LinearLayout.LayoutParams(0, -2, 3f)
-        promptParams.setMargins(ui.dp(4), ui.dp(8), ui.dp(4), 0)
-        imageControls.addView(promptInput, promptParams)
+        val promptParams = LinearLayout.LayoutParams(0, -2, 1f)
+        promptParams.setMargins(0, ui.dp(8), ui.dp(4), 0)
+        refineControls.addView(promptInput, promptParams)
 
         val refineAiBtn = ui.button("AI", Runnable {})
         val refineParams = LinearLayout.LayoutParams(ui.dp(60), -2)
         refineParams.setMargins(ui.dp(4), ui.dp(8), 0, 0)
-        imageControls.addView(refineAiBtn, refineParams)
+        refineControls.addView(refineAiBtn, refineParams)
 
         ui.iconOnlyButtons(listOf(
             backToCanvasBtn to R.drawable.ic_arrow_back,
@@ -195,9 +234,12 @@ class GardenScreen(
         progressParams.topMargin = ui.dp(4)
         content.addView(progressBar3d, progressParams)
         content.addView(progressText3d, LinearLayout.LayoutParams(-1, -2))
+        content.addView(topControls, LinearLayout.LayoutParams(-1, -2))
         content.addView(gardenContainer, gardenParams)
-
-        content.addView(imageControls, content.indexOfChild(tools))
+        content.addView(refineControls, LinearLayout.LayoutParams(-1, -2))
+        val exportRowParams = LinearLayout.LayoutParams(-1, -2)
+        exportRowParams.topMargin = ui.dp(12)
+        content.addView(exportRow, exportRowParams)
 
         fun showAiImage(imageBitmap: Bitmap) {
             currentAiImage = imageBitmap
@@ -208,6 +250,8 @@ class GardenScreen(
             } catch (_: IOException) {
                 host.toast("Could not save the generated image.")
             }
+            gardenParams.height = ui.dp(320)
+            gardenContainer.layoutParams = gardenParams
             imageView3d.setImageBitmap(imageBitmap)
             imageView3d.background = ui.panel(UiHelpers.CARD)
             garden.visibility = View.GONE
@@ -215,7 +259,9 @@ class GardenScreen(
             zenHint.text = aiHintText
             imageView3d.visibility = View.VISIBLE
             tools.visibility = View.GONE
-            imageControls.visibility = View.VISIBLE
+            topControls.visibility = View.VISIBLE
+            refineControls.visibility = View.VISIBLE
+            exportRow.visibility = View.VISIBLE
         }
 
         fun loadSavedAiImage(): Bitmap? {
@@ -310,5 +356,10 @@ class GardenScreen(
                 requestAiImage(sourceBitmap, refinement, refineAiBtn)
             }
         }
+    }
+
+    companion object {
+        internal const val GARDEN_EXPORT = 15
+        internal const val GARDEN_EXPORT_JPG = 16
     }
 }

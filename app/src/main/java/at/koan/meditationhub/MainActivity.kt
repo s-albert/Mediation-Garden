@@ -520,6 +520,24 @@ class MainActivity : Activity() {
                 val chant = JSONObject().put("id", UUID.randomUUID().toString())
                     .put("name", "Imported chant").put("text", readText(uri!!, 1024 * 1024))
                 ChantScreen(this, ui, store, content).editChant(chant)
+            } else if (request == GardenScreen.GARDEN_EXPORT || request == GardenScreen.GARDEN_EXPORT_JPG) {
+                val file = java.io.File(filesDir, "zen_garden_ai.png")
+                if (file.exists()) {
+                    contentResolver.openOutputStream(uri!!)?.use { output ->
+                        java.io.FileInputStream(file).use { input ->
+                            if (request == GardenScreen.GARDEN_EXPORT_JPG) {
+                                val bitmap = android.graphics.BitmapFactory.decodeStream(input)
+                                bitmap?.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, output)
+                            } else {
+                                input.copyTo(output)
+                            }
+                        }
+                    }
+                    val format = if (request == GardenScreen.GARDEN_EXPORT_JPG) "JPG" else "PNG"
+                    toast("3D Zen Garden exported as $format.")
+                } else {
+                    toast("No 3D image to export.")
+                }
             }
         } catch (e: Exception) {
             message("Could not complete this action", e.message)
