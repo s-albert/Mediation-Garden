@@ -78,13 +78,18 @@ class LogbookScreen(
             val v = daily[day]
             val amount = v ?: 0L
             val row = LinearLayout(host)
+            row.orientation = LinearLayout.HORIZONTAL
             row.gravity = Gravity.CENTER_VERTICAL
+
             val label = ui.text(day.dayOfWeek.toString().substring(0, 3), 10, UiHelpers.MUTED)
             label.setPadding(0, 0, 0, 0)
-            label.gravity = Gravity.CENTER_VERTICAL
+            label.gravity = Gravity.START or Gravity.CENTER_VERTICAL
             label.includeFontPadding = false
             row.addView(label, LinearLayout.LayoutParams(ui.dp(42), ui.dp(28)))
+
             val track = LinearLayout(host)
+            track.orientation = LinearLayout.HORIZONTAL
+            track.gravity = Gravity.CENTER_VERTICAL
             val bar = View(host)
             bar.background = ui.panel(UiHelpers.ACCENT)
             track.addView(bar, LinearLayout.LayoutParams(0, ui.dp(8), amount.toFloat() / maximum))
@@ -93,11 +98,12 @@ class LogbookScreen(
                 LinearLayout.LayoutParams(0, ui.dp(8), 1f - amount.toFloat() / maximum)
             )
             row.addView(track, LinearLayout.LayoutParams(0, ui.dp(28), 1f))
+
             val amountLabel = ui.text((amount / 60000).toString() + " min", 12, UiHelpers.MUTED)
             amountLabel.setPadding(ui.dp(6), 0, 0, 0)
-            amountLabel.gravity = Gravity.CENTER_VERTICAL
+            amountLabel.gravity = Gravity.END or Gravity.CENTER_VERTICAL
             amountLabel.includeFontPadding = false
-            row.addView(amountLabel)
+            row.addView(amountLabel, LinearLayout.LayoutParams(ui.dp(60), ui.dp(28)))
             stats.addView(row)
         }
         val actions = LinearLayout(host)
