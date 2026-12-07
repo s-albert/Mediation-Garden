@@ -116,6 +116,7 @@ class TimerScreen(
                 bells.addView(row, rowParams)
             }
             val btn = ui.button(Routine.SOUNDS[sound], Runnable { host.triggerSound(sound) })
+            btn.textSize = 12f
             val iconRes = when (sound) {
                 0 -> R.drawable.ic_bowl_small
                 1 -> R.drawable.ic_bowl_large

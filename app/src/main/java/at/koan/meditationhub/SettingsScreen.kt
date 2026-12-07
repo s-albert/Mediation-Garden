@@ -1,7 +1,10 @@
 package at.koan.meditationhub
 
 import android.app.AlertDialog
+import android.content.ActivityNotFoundException
 import android.content.DialogInterface
+import android.content.Intent
+import android.net.Uri
 import android.text.InputType
 import android.widget.LinearLayout
 import android.widget.RadioButton
@@ -164,6 +167,13 @@ class SettingsScreen(
                 .setIcon(host.applicationInfo.icon)
                 .setMessage("Version 1.0.0")
                 .setPositiveButton("OK", null)
+                .setNeutralButton("Support or App Rating") { _, _ ->
+                    try {
+                        host.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${host.packageName}")))
+                    } catch (_: ActivityNotFoundException) {
+                        host.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=${host.packageName}")))
+                    }
+                }
                 .show()
         })
     }
