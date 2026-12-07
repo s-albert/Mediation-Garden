@@ -227,10 +227,10 @@ class SmokeInstrumentation : Instrumentation() {
             garden.undo()
             require(garden.canRedo(), "Garden undo failed")
             garden.redo()
-            garden.configure(12, 7, 90)
+            garden.configure(12, 7, 90, 5)
             val restored = ZenGardenView(c)
             require(
-                restored.canUndo() && restored.teeth == 12 && restored.spacing == 7 && restored.angle == 90,
+                restored.canUndo() && restored.teeth == 12 && restored.spacing == 7 && restored.angle == 90 && restored.strength == 5,
                 "Garden did not survive view recreation"
             )
             restored.undo()

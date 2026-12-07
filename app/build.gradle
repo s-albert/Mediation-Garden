@@ -1,5 +1,10 @@
 plugins { id 'com.android.application'
 }
+def keystorePropsFile = rootProject.file('keystore.properties')
+def keystoreProps = new Properties()
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
 android {
     namespace 'at.koan.meditationgarden'
     compileSdk 36
@@ -10,6 +15,26 @@ android {
         versionCode 1
         versionName '1.0.0'
         testInstrumentationRunner 'at.koan.meditationgarden.SmokeInstrumentation'
+    }
+    signingConfigs {
+        if (keystorePropsFile.exists()) {
+            release {
+                storeFile rootProject.file(keystoreProps['storeFile'])
+                storePassword keystoreProps['storePassword']
+                keyAlias keystoreProps['keyAlias']
+                keyPassword keystoreProps['keyPassword']
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (keystorePropsFile.exists()) {
+                signingConfig signingConfigs.release
+            }
+        }
     }
     // Built-in Kotlin uses the same JVM target as these Java compatibility settings.
     compileOptions {

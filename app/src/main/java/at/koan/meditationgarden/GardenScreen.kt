@@ -241,15 +241,19 @@ class GardenScreen(
         exportRowParams.topMargin = ui.dp(12)
         content.addView(exportRow, exportRowParams)
 
-        fun showAiImage(imageBitmap: Bitmap) {
-            currentAiImage = imageBitmap
-            try {
+        fun saveAiImage(imageBitmap: Bitmap): Boolean {
+            return try {
                 FileOutputStream(savedAiImageFile).use { output ->
                     imageBitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
                 }
+                true
             } catch (_: IOException) {
-                host.toast("Could not save the generated image.")
+                false
             }
+        }
+
+        fun showAiImage(imageBitmap: Bitmap) {
+            currentAiImage = imageBitmap
             gardenParams.height = ui.dp(320)
             gardenContainer.layoutParams = gardenParams
             imageView3d.setImageBitmap(imageBitmap)
@@ -303,7 +307,11 @@ class GardenScreen(
                     }
 
                     override fun onSuccess(imageBitmap: Bitmap) {
+                        val saved = saveAiImage(imageBitmap)
                         host.handler.post {
+                            if (!saved) {
+                                host.toast("Could not save the generated image.")
+                            }
                             progressBar3d.visibility = View.GONE
                             progressText3d.visibility = View.GONE
                             button.isEnabled = true

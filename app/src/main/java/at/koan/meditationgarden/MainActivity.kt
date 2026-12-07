@@ -552,18 +552,26 @@ class MainActivity : Activity() {
             } else if (request == GardenScreen.GARDEN_EXPORT || request == GardenScreen.GARDEN_EXPORT_JPG) {
                 val file = java.io.File(filesDir, "zen_garden_ai.png")
                 if (file.exists()) {
-                    contentResolver.openOutputStream(uri!!)?.use { output ->
-                        java.io.FileInputStream(file).use { input ->
-                            if (request == GardenScreen.GARDEN_EXPORT_JPG) {
-                                val bitmap = android.graphics.BitmapFactory.decodeStream(input)
-                                bitmap?.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, output)
-                            } else {
-                                input.copyTo(output)
+                    val exportUri = uri!!
+                    val asJpg = request == GardenScreen.GARDEN_EXPORT_JPG
+                    Thread {
+                        try {
+                            contentResolver.openOutputStream(exportUri)?.use { output ->
+                                java.io.FileInputStream(file).use { input ->
+                                    if (asJpg) {
+                                        val bitmap = android.graphics.BitmapFactory.decodeStream(input)
+                                        bitmap?.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, output)
+                                    } else {
+                                        input.copyTo(output)
+                                    }
+                                }
                             }
+                            val format = if (asJpg) "JPG" else "PNG"
+                            runOnUiThread { toast("3D Zen Garden exported as $format.") }
+                        } catch (e: Exception) {
+                            runOnUiThread { message("Could not complete this action", e.message) }
                         }
-                    }
-                    val format = if (request == GardenScreen.GARDEN_EXPORT_JPG) "JPG" else "PNG"
-                    toast("3D Zen Garden exported as $format.")
+                    }.start()
                 } else {
                     toast("No 3D image to export.")
                 }
