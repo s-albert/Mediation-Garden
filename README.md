@@ -1,6 +1,6 @@
 # Meditation Garden for Android
 
-Native Kotlin Android port of [s-albert/MeditationHub](https://github.com/s-albert/MeditationHub) as Meditation Garden.
+Native Kotlin Android port of [s-albert/MeditationGarden](https://github.com/s-albert/MeditationGarden) as Meditation Garden.
 Open this project folder in Android Studio.
 
 ## Run in Android Studio
@@ -76,7 +76,7 @@ A device smoke runner is included. Build/install both APKs, then run:
 gradlew.bat assembleDebug assembleDebugAndroidTest
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb shell am instrument -w at.koan.meditationhub.test/at.koan.meditationhub.SmokeInstrumentation
+adb shell am instrument -w at.koan.meditationgarden.test/at.koan.meditationgarden.SmokeInstrumentation
 ```
 
 It checks navigation, decoding all five audio assets, backup idempotence and rejection,

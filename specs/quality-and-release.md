@@ -37,7 +37,7 @@ Before publishing a release:
 - Exercise core timer flows on API 26+ devices, including locked-screen behavior, notification controls, audio focus interruption, and process recovery.
 - Verify document-picker import/export, including any cloud provider workflows the release intends to support.
 - Verify real purchase, cancellation, pending payment, restore, acknowledgement, and refund/revocation behavior through a configured Google Play testing track.
-- Keep a signed release artifact and ensure package ID remains `at.koan.meditationhub`.
+- Keep a signed release artifact and ensure package ID remains `at.koan.meditationgarden`.
 
 ## 5. Google Play add-on configuration
 

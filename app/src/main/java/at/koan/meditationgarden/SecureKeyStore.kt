@@ -1,4 +1,4 @@
-package at.koan.meditationhub
+package at.koan.meditationgarden
 
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
@@ -11,7 +11,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 class SecureKeyStore(context: Context) {
-    private val prefs = context.getSharedPreferences("meditationhub_secure", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences("meditationgarden_secure", Context.MODE_PRIVATE)
 
     companion object {
         const val PROVIDER_GEMINI = "gemini"

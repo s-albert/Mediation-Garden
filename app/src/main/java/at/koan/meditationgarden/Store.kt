@@ -1,4 +1,4 @@
-package at.koan.meditationhub
+package at.koan.meditationgarden
 
 import android.content.Context
 import org.json.JSONObject
@@ -15,7 +15,7 @@ class Store(c: Context) {
     private val prefs: SharedPreferences
 
     init {
-        prefs = c.getSharedPreferences("meditationhub", Context.MODE_PRIVATE)
+        prefs = c.getSharedPreferences("meditationgarden", Context.MODE_PRIVATE)
     }
 
     private fun array(key: String?): JSONArray {
@@ -144,7 +144,7 @@ class Store(c: Context) {
     @Throws(JSONException::class)
     fun backup(): String {
         routines()
-        return JSONObject().put("format", "MeditationHub Android").put("version", 1)
+        return JSONObject().put("format", "Meditation Garden Android").put("version", 1)
             .put("profiles", array("profiles")).put("logs", logs()).put("chants", chants())
             .toString(2)
     }
@@ -153,8 +153,8 @@ class Store(c: Context) {
     @Throws(JSONException::class)
     fun restore(json: String) {
         val root = JSONObject(json)
-        if ("MeditationHub Android" != root.getString("format") || root.getInt("version") != 1) throw JSONException(
-            "Unsupported backup. Select a MeditationHub Android JSON backup."
+        if ("Meditation Garden Android" != root.getString("format") || root.getInt("version") != 1) throw JSONException(
+            "Unsupported backup. Select a Meditation Garden Android JSON backup."
         )
         val routines = root.getJSONArray("profiles")
         val logs = root.getJSONArray("logs")

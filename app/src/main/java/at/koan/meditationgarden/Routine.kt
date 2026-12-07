@@ -1,4 +1,4 @@
-package at.koan.meditationhub
+package at.koan.meditationgarden
 
 import org.json.JSONObject
 import org.json.JSONException

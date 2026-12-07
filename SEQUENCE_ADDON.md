@@ -4,7 +4,7 @@ The Build / Start a Sequence button now checks ownership through Google Play bef
 
 ## Play Console setup
 
-1. Upload a signed app bundle for application ID `at.koan.meditationhub` to an internal testing track.
+1. Upload a signed app bundle for application ID `at.koan.meditationgarden` to an internal testing track.
 2. Create a one-time product with ID `sequence_builder`. This must match `SequenceAddon.PRODUCT_ID`.
 3. Configure one permanent **buy** purchase option (no rental, no consumption, no multi-quantity), set its price and country availability, and activate it.
 4. Add license testers and have them install the app through the testing track using their test Google Play account.

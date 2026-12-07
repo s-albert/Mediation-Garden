@@ -17,7 +17,7 @@
 The Android app and device-test APK compile with Android SDK 36, AGP 8.13.2,
 Gradle 8.13, and JDK 17/21.
 
-The latest automated results are attached to [pull request #1](https://github.com/s-albert/MeditationHub/pull/1).
+The latest automated results are attached to [pull request #1](https://github.com/s-albert/MeditationGarden/pull/1).
 CI builds both APKs, runs the timer unit tests and Android lint, then runs
 SmokeInstrumentation on an Android API 35 emulator. The workflow also captures an app screenshot
 and packages a clean Android Studio project.

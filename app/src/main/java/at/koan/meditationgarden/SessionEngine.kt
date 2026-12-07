@@ -1,4 +1,4 @@
-package at.koan.meditationhub
+package at.koan.meditationgarden
 
 import java.util.ArrayList
 import java.util.function.LongSupplier

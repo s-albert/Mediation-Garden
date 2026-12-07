@@ -3,7 +3,7 @@
 ## 1. Technical baseline
 
 - Native Android application written in Kotlin, using Android Views.
-- Package and namespace: `at.koan.meditationhub`.
+- Package and namespace: `at.koan.meditationgarden`.
 - Single Gradle application module: `:app`.
 - Gradle wrapper: 9.8.2; Android Gradle Plugin: 9.5.1 in `app/build.gradle`.
 - AGP built-in Kotlin support is used; do not add the separate Kotlin Android plugin.

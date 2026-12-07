@@ -2,7 +2,7 @@
 
 ## 1. Local persistence
 
-`Store` persists app data in private SharedPreferences under the file name `meditationhub`. JSON arrays are stored under the keys `profiles`, `sequence`, `logs`, and `chants`. An in-progress session checkpoint uses `pendingName`, `pendingStart`, and `pendingDuration`.
+`Store` persists app data in private SharedPreferences under the file name `meditationgarden`. JSON arrays are stored under the keys `profiles`, `sequence`, `logs`, and `chants`. An in-progress session checkpoint uses `pendingName`, `pendingStart`, and `pendingDuration`.
 
 Garden data, garden history, and rake settings are stored locally by the garden implementation and are independent of the JSON export described here.
 
@@ -39,7 +39,7 @@ An export is a UTF-8 JSON object with:
 
 ```json
 {
-  "format": "MeditationHub Android",
+  "format": "Meditation Garden Android",
   "version": 1,
   "profiles": [],
   "logs": [],
@@ -56,5 +56,5 @@ The arrays contain the structures described above. The `sequence` collection, ga
 3. Merge incoming records into existing collections by `id`; existing IDs are retained and incoming duplicates are skipped.
 4. Commit profiles, logs, and chants together in one SharedPreferences editor commit.
 
-Unsupported format/version, malformed JSON, or invalid entries reject the restore without applying a partial archive. The currently supported version is `1`. Windows Phone XML/profile/database backups are not compatible; import a MeditationHub Android JSON archive instead.
+Unsupported format/version, malformed JSON, or invalid entries reject the restore without applying a partial archive. The currently supported version is `1`. Windows Phone XML/profile/database backups are not compatible; import a Meditation Garden Android JSON archive instead.
 

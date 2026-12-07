@@ -1,15 +1,15 @@
 plugins { id 'com.android.application'
 }
 android {
-    namespace 'at.koan.meditationhub'
+    namespace 'at.koan.meditationgarden'
     compileSdk 36
     defaultConfig {
-        applicationId 'at.koan.meditationhub'
+        applicationId 'at.koan.meditationgarden'
         minSdk 26
         targetSdk 36
         versionCode 1
         versionName '1.0.0'
-        testInstrumentationRunner 'at.koan.meditationhub.SmokeInstrumentation'
+        testInstrumentationRunner 'at.koan.meditationgarden.SmokeInstrumentation'
     }
     // Built-in Kotlin uses the same JVM target as these Java compatibility settings.
     compileOptions {

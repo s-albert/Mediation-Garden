@@ -4,13 +4,13 @@
 
 Meditation Garden is an offline-first Android application for timing meditation sessions, organizing reusable session profiles, recording practice history, reading chants, and creating a touch-operated Zen garden. A one-time Google Play purchase unlocks the sequence builder.
 
-The Android app is a Kotlin port of the Windows Phone MeditationHub project. Android JSON backups and chant text files are supported; the original Windows Phone backup formats and several platform-specific features are not.
+The Android app is a Kotlin port of the Windows Phone Meditation Garden project. Android JSON backups and chant text files are supported; the original Windows Phone backup formats and several platform-specific features are not.
 
 ## 2. Users and platform
 
 - Intended user: an individual who practices meditation and wants configurable timers, locally saved settings, and practice history.
 - Platform: Android 8.0 or later (API 26+).
-- Application ID: `at.koan.meditationhub`.
+- Application ID: `at.koan.meditationgarden`.
 - Minimum SDK: 26; target and compile SDK: 36.
 - The app requests no network permission. Google Play Billing is used for the paid sequence add-on.
 

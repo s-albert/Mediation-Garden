@@ -1,4 +1,4 @@
-package at.koan.meditationhub
+package at.koan.meditationgarden
 
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException

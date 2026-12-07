@@ -1,4 +1,4 @@
-package at.koan.meditationhub
+package at.koan.meditationgarden
 
 import org.junit.Assert.*
 import org.junit.Test
