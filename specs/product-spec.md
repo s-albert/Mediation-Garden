@@ -30,6 +30,8 @@ Preparation and paused time do not count toward meditation time. Losing audio fo
 
 Sessions shorter than one second are omitted from history. Stopping an open-ended session records it. A process interruption is recovered on the next launch as an incomplete session using the last checkpoint; the checkpointing design can omit up to 15 seconds of active time.
 
+Right after completing the 3rd meditation session or generating the 2nd 3D AI garden image, the app prompts the user asking kindly for a 5-star rating on the Google Play Store with options to rate, delay, or dismiss.
+
 ### 3.2 Routines and sequences
 
 - Routines can be saved and reused, with per-routine timer and sound settings.

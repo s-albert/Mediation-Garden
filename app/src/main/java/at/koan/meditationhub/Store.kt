@@ -203,6 +203,27 @@ class Store(c: Context) {
             .putLong("pendingDuration", duration).apply()
     }
 
+    fun imageGenCount(): Int = prefs.getInt("imageGenCount", 0)
+
+    fun incrementImageGenCount(): Int {
+        val newCount = prefs.getInt("imageGenCount", 0) + 1
+        prefs.edit().putInt("imageGenCount", newCount).apply()
+        return newCount
+    }
+
+    fun isRatingPrompted(): Boolean = prefs.getBoolean("ratingPrompted", false)
+
+    fun setRatingPrompted(prompted: Boolean) {
+        prefs.edit().putBoolean("ratingPrompted", prompted).apply()
+    }
+
+    fun shouldPromptRating(): Boolean {
+        if (isRatingPrompted()) return false
+        val sessionCount = logs().length()
+        val imageCount = imageGenCount()
+        return sessionCount >= 3 || imageCount >= 2
+    }
+
     fun clearCheckpoint() {
         prefs.edit().remove("pendingName").remove("pendingStart").remove("pendingDuration").apply()
     }

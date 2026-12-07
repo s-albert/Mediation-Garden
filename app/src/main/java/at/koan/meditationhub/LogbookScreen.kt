@@ -318,6 +318,7 @@ class LogbookScreen(
                     selectedDateFilter = date[0]!!.toLocalDate()
                     dialog.dismiss()
                     host.show("Logbook")
+                    host.checkAndPromptRating()
                 } catch (e: Exception) {
                     host.toast(e.message)
                 }

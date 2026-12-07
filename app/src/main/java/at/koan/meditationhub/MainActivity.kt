@@ -58,9 +58,16 @@ class MainActivity : Activity() {
     private var preview: MediaPlayer? = null
     internal var chanting = false
     internal var chantTempo = 60
+    private var lastSessionActive = false
 
     private val refresh: Runnable = object : Runnable {
         override fun run() {
+            val s = MeditationService.current
+            val sessionActive = s?.active() == true
+            if (lastSessionActive && !sessionActive) {
+                checkAndPromptRating()
+            }
+            lastSessionActive = sessionActive
             if (timer != null) {
                 val s = MeditationService.current
                 timer!!.text = if (s == null) "-00:00" else "-" + MeditationService.format(s.displayedTime())
@@ -160,6 +167,28 @@ class MainActivity : Activity() {
         super.onResume()
         handler.post(refresh)
         sequenceAddon.refresh()
+        checkAndPromptRating()
+    }
+
+    internal fun checkAndPromptRating() {
+        if (!store.isRatingPrompted() && store.shouldPromptRating()) {
+            AlertDialog.Builder(this)
+                .setTitle("Enjoying Meditation Garden?")
+                .setMessage("If the Meditation Garden app is useful, please consider a 5-star rating on the Google Play Store. Your support helps me to continue development and others to discover the app.")
+                .setPositiveButton("Rate 5 Stars") { _, _ ->
+                    store.setRatingPrompted(true)
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName")))
+                    } catch (_: ActivityNotFoundException) {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$packageName")))
+                    }
+                }
+                .setNeutralButton("Later", null)
+                .setNegativeButton("No, thanks") { _, _ ->
+                    store.setRatingPrompted(true)
+                }
+                .show()
+        }
     }
 
     override fun onPause() {
