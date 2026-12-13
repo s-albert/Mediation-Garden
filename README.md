@@ -6,7 +6,7 @@ Open this project folder in Android Studio.
 ## Run in Android Studio
 
 1. Open the project folder containing settings.gradle.
-2. Use JDK 21 for Gradle. The checked-in daemon toolchain requests JetBrains JDK 21.
+2. Use JDK 21 for Gradle, such as OpenJDK 21.
 3. Let Gradle sync and install Android SDK Platform 36 if prompted.
 4. Choose an Android 8.0+ emulator or device, then Run **app**.
 
@@ -86,11 +86,16 @@ It removes the log entry it creates.
 See VALIDATION.md for results from the delivered build. Physical-device checks of audio focus,
 Bluetooth/headphones, document providers, and vendor battery management are still recommended.
 
+## License
+
+This project, including its source code and bundled assets, is licensed under the GNU General
+Public License, version 3 or (at your option) any later version (GPL-3.0-or-later). See
+[LICENSE](LICENSE) for the license text. Copyright remains with the respective owners.
+
 ## Source recordings
 
 The files in app/src/main/assets are copied byte-for-byte from WindowsPhoneApplication/Sounds
-in the original repository. Ownership of existing code and assets remains with their respective
-owners. This port does not assign a new license to the original material.
+in the original repository.
 
 ## Zen Garden
 

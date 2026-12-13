@@ -38,7 +38,6 @@ import java.util.UUID
 class MainActivity : Activity() {
     internal val handler = Handler(Looper.getMainLooper())
     internal lateinit var store: Store
-    internal lateinit var sequenceAddon: SequenceAddon
     private lateinit var root: LinearLayout
     private lateinit var content: LinearLayout
     internal lateinit var ui: UiHelpers
@@ -139,7 +138,6 @@ class MainActivity : Activity() {
         android.util.Log.d("Meditation Garden", "onCreate called")
         store = Store(this)
         ui = UiHelpers(this)
-        sequenceAddon = SequenceAddon(this)
         if (MeditationService.current == null) store.recover()
         if (state != null) {
             page = state.getString("page", "Timer")
@@ -166,7 +164,6 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         handler.post(refresh)
-        sequenceAddon.refresh()
         checkAndPromptRating()
     }
 
@@ -203,7 +200,6 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        sequenceAddon.close()
         super.onDestroy()
     }
 
@@ -357,7 +353,7 @@ class MainActivity : Activity() {
         try {
             when (name) {
                 "Garden" -> GardenScreen(this, ui, store, content).show()
-                "Routines" -> RoutineScreen(this, ui, store, sequenceAddon, content).show()
+                "Routines" -> RoutineScreen(this, ui, store, content).show()
                 "Chants" -> ChantScreen(this, ui, store, content).show()
                 "Logbook" -> LogbookScreen(this, ui, store, content).show()
                 "Settings" -> SettingsScreen(this, ui, store, content).show()
@@ -394,7 +390,7 @@ class MainActivity : Activity() {
     }
 
     internal fun sequence() {
-        RoutineScreen(this, ui, store, sequenceAddon, content).sequence()
+        RoutineScreen(this, ui, store, content).sequence()
     }
 
     internal fun start(routines: List<Routine>) {
@@ -511,7 +507,7 @@ class MainActivity : Activity() {
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
         super.onActivityResult(request, result, data)
         if (result != RESULT_OK || data == null || data.data == null) {
-            if (request == RoutineScreen.AUDIO && editing != null) RoutineScreen(this, ui, store, sequenceAddon, content).editRoutine(
+            if (request == RoutineScreen.AUDIO && editing != null) RoutineScreen(this, ui, store, content).editRoutine(
                 editing!!,
                 !hasRoutine(editing!!.id)
             )
@@ -530,7 +526,7 @@ class MainActivity : Activity() {
                 }
                 if (editing != null) {
                     editing!!.audio = uri.toString()
-                    RoutineScreen(this, ui, store, sequenceAddon, content).editRoutine(editing!!, !hasRoutine(editing!!.id))
+                    RoutineScreen(this, ui, store, content).editRoutine(editing!!, !hasRoutine(editing!!.id))
                 }
             } else if (request == SettingsScreen.EXPORT || request == ChantScreen.CHANT_EXPORT) {
                 val value =

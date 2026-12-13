@@ -21,7 +21,6 @@ class RoutineScreen(
     private val host: MainActivity,
     private val ui: UiHelpers,
     private val store: Store,
-    private val sequenceAddon: SequenceAddon,
     private val content: LinearLayout
 ) {
 
@@ -299,7 +298,7 @@ class RoutineScreen(
     }
 
     fun sequence() {
-        sequenceAddon.open { sequenceBuilder() }
+        sequenceBuilder()
     }
 
     fun sequenceBuilder() {
