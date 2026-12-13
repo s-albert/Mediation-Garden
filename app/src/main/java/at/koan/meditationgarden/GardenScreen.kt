@@ -318,9 +318,7 @@ class GardenScreen(
                             button.alpha = 1f
                             showAiImage(imageBitmap)
                             promptInput.text.clear()
-                            store.incrementImageGenCount()
                             host.toast("3D Zen Garden view ready!")
-                            host.checkAndPromptRating()
                         }
                     }
 

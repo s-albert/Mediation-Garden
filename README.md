@@ -63,7 +63,9 @@ ID, saved preferences, JSON backup format, audio assets, and native Android View
 - A partial wake lock keeps the timer accurate during a user-started session. End open-ended
   sessions when finished.
 - Chants rhythm/preview stops when leaving the app; the meditation timer is independent.
-- No network permission is requested by the app. Data is local unless the user explicitly exports it.
+- The app requests network access for optional AI features. When used, these send the relevant
+  chant text or garden image to the selected provider. Other practice data stays local unless
+  the user explicitly exports it.
 
 ## Validation
 
