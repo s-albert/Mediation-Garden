@@ -1,0 +1,1 @@
+Change the application ID to cc.koanwaves.meditationgarden.

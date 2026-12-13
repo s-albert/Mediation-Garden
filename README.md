@@ -6,7 +6,7 @@ Open this project folder in Android Studio.
 ## Run in Android Studio
 
 1. Open the project folder containing settings.gradle.
-2. Use JDK 21 for Gradle. The checked-in daemon toolchain requests JetBrains JDK 21.
+2. Use JDK 21 for Gradle, such as OpenJDK 21.
 3. Let Gradle sync and install Android SDK Platform 36 if prompted.
 4. Choose an Android 8.0+ emulator or device, then Run **app**.
 
@@ -25,8 +25,8 @@ The first build requires an internet connection to obtain Gradle and Android bui
 
 All production code, timer unit tests, and device smoke tests are Kotlin (.kt). Sources remain
 in the standard app/src/main/java, app/src/test/java, and app/src/androidTest/java directories,
-which support Kotlin. Gradle build scripts remain Groovy. The migration preserves the application
-ID, saved preferences, JSON backup format, audio assets, and native Android Views UI.
+which support Kotlin. Gradle build scripts remain Groovy. The application ID is
+`cc.koanwaves.meditationgarden`; Kotlin source packages retain their original namespace.
 
 ## Included
 
@@ -55,6 +55,9 @@ ID, saved preferences, JSON backup format, audio assets, and native Android View
   Sequence steps must use duration mode.
 - Preparation and paused time do not count as meditation. Stopping an open-ended session logs it.
   Sessions below one second are omitted.
+- The new application ID installs separately from `at.koan.meditationgarden` and does not
+  automatically transfer its data. Export routines, chants, and the logbook from the old app and
+  restore them in the new app. Garden data and AI API keys are not included in that backup.
 - Audio files are referenced by Android content URI rather than embedded in backups. Select them
   again after restoring on another device. Sound follows the device's media volume.
 - Losing audio focus pauses the session. Resume deliberately after a call or other audio interruption.
@@ -63,7 +66,9 @@ ID, saved preferences, JSON backup format, audio assets, and native Android View
 - A partial wake lock keeps the timer accurate during a user-started session. End open-ended
   sessions when finished.
 - Chants rhythm/preview stops when leaving the app; the meditation timer is independent.
-- No network permission is requested by the app. Data is local unless the user explicitly exports it.
+- The app requests network access for optional AI features. When used, these send the relevant
+  chant text or garden image to the selected provider. Other practice data stays local unless
+  the user explicitly exports it.
 
 ## Validation
 
@@ -76,7 +81,7 @@ A device smoke runner is included. Build/install both APKs, then run:
 gradlew.bat assembleDebug assembleDebugAndroidTest
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb shell am instrument -w at.koan.meditationgarden.test/at.koan.meditationgarden.SmokeInstrumentation
+adb shell am instrument -w cc.koanwaves.meditationgarden.test/at.koan.meditationgarden.SmokeInstrumentation
 ```
 
 It checks navigation, decoding all five audio assets, backup idempotence and rejection,
@@ -86,11 +91,16 @@ It removes the log entry it creates.
 See VALIDATION.md for results from the delivered build. Physical-device checks of audio focus,
 Bluetooth/headphones, document providers, and vendor battery management are still recommended.
 
+## License
+
+This project, including its source code and bundled assets, is licensed under the GNU General
+Public License, version 3 or (at your option) any later version (GPL-3.0-or-later). See
+[LICENSE](LICENSE) for the license text. Copyright remains with the respective owners.
+
 ## Source recordings
 
 The files in app/src/main/assets are copied byte-for-byte from WindowsPhoneApplication/Sounds
-in the original repository. Ownership of existing code and assets remains with their respective
-owners. This port does not assign a new license to the original material.
+in the original repository.
 
 ## Zen Garden
 

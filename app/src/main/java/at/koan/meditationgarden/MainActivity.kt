@@ -38,7 +38,6 @@ import java.util.UUID
 class MainActivity : Activity() {
     internal val handler = Handler(Looper.getMainLooper())
     internal lateinit var store: Store
-    internal lateinit var sequenceAddon: SequenceAddon
     private lateinit var root: LinearLayout
     private lateinit var content: LinearLayout
     internal lateinit var ui: UiHelpers
@@ -58,16 +57,8 @@ class MainActivity : Activity() {
     private var preview: MediaPlayer? = null
     internal var chanting = false
     internal var chantTempo = 60
-    private var lastSessionActive = false
-
     private val refresh: Runnable = object : Runnable {
         override fun run() {
-            val s = MeditationService.current
-            val sessionActive = s?.active() == true
-            if (lastSessionActive && !sessionActive) {
-                checkAndPromptRating()
-            }
-            lastSessionActive = sessionActive
             if (timer != null) {
                 val s = MeditationService.current
                 timer!!.text = if (s == null) "-00:00" else "-" + MeditationService.format(s.displayedTime())
@@ -139,7 +130,6 @@ class MainActivity : Activity() {
         android.util.Log.d("Meditation Garden", "onCreate called")
         store = Store(this)
         ui = UiHelpers(this)
-        sequenceAddon = SequenceAddon(this)
         if (MeditationService.current == null) store.recover()
         if (state != null) {
             page = state.getString("page", "Timer")
@@ -166,29 +156,6 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         handler.post(refresh)
-        sequenceAddon.refresh()
-        checkAndPromptRating()
-    }
-
-    internal fun checkAndPromptRating() {
-        if (!store.isRatingPrompted() && store.shouldPromptRating()) {
-            AlertDialog.Builder(this)
-                .setTitle("Enjoying Meditation Garden?")
-                .setMessage("If the Meditation Garden app is useful, please consider a 5-star rating on the Google Play Store. Your support helps me to continue development and others to discover the app.")
-                .setPositiveButton("Rate 5 Stars") { _, _ ->
-                    store.setRatingPrompted(true)
-                    try {
-                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName")))
-                    } catch (_: ActivityNotFoundException) {
-                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$packageName")))
-                    }
-                }
-                .setNeutralButton("Later", null)
-                .setNegativeButton("No, thanks") { _, _ ->
-                    store.setRatingPrompted(true)
-                }
-                .show()
-        }
     }
 
     override fun onPause() {
@@ -203,7 +170,6 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        sequenceAddon.close()
         super.onDestroy()
     }
 
@@ -357,7 +323,7 @@ class MainActivity : Activity() {
         try {
             when (name) {
                 "Garden" -> GardenScreen(this, ui, store, content).show()
-                "Routines" -> RoutineScreen(this, ui, store, sequenceAddon, content).show()
+                "Routines" -> RoutineScreen(this, ui, store, content).show()
                 "Chants" -> ChantScreen(this, ui, store, content).show()
                 "Logbook" -> LogbookScreen(this, ui, store, content).show()
                 "Settings" -> SettingsScreen(this, ui, store, content).show()
@@ -394,7 +360,7 @@ class MainActivity : Activity() {
     }
 
     internal fun sequence() {
-        RoutineScreen(this, ui, store, sequenceAddon, content).sequence()
+        RoutineScreen(this, ui, store, content).sequence()
     }
 
     internal fun start(routines: List<Routine>) {
@@ -511,7 +477,7 @@ class MainActivity : Activity() {
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
         super.onActivityResult(request, result, data)
         if (result != RESULT_OK || data == null || data.data == null) {
-            if (request == RoutineScreen.AUDIO && editing != null) RoutineScreen(this, ui, store, sequenceAddon, content).editRoutine(
+            if (request == RoutineScreen.AUDIO && editing != null) RoutineScreen(this, ui, store, content).editRoutine(
                 editing!!,
                 !hasRoutine(editing!!.id)
             )
@@ -530,7 +496,7 @@ class MainActivity : Activity() {
                 }
                 if (editing != null) {
                     editing!!.audio = uri.toString()
-                    RoutineScreen(this, ui, store, sequenceAddon, content).editRoutine(editing!!, !hasRoutine(editing!!.id))
+                    RoutineScreen(this, ui, store, content).editRoutine(editing!!, !hasRoutine(editing!!.id))
                 }
             } else if (request == SettingsScreen.EXPORT || request == ChantScreen.CHANT_EXPORT) {
                 val value =

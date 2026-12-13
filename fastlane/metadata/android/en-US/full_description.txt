@@ -1,0 +1,9 @@
+Meditation Garden supports your meditation practice with a configurable timer, a practice log, chants, and an interactive Zen garden.
+
+Choose a duration, an open-ended session, an end time, or a sequence of saved routines. Personalize sessions with preparation time, interval signals, singing bowls, woodblock, vibration, and optional background audio. The timer continues while the screen is locked, with notification controls to pause or stop.
+
+Record and review your practice in the logbook, including manually added sessions and daily statistics. Edit chants and import or export them as text. Back up and restore your routines, chants, and logbook using Android's file picker.
+
+In the Zen garden, rake the sand, place stones, and add grass. Your garden is saved on your device.
+
+Optional AI features can modify chant text or generate a garden image using Gemini or OpenAI. They require your own API key and send the relevant text or garden image to the selected provider when you use them. The meditation timer and other core features do not require these services.
