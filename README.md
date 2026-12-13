@@ -25,8 +25,8 @@ The first build requires an internet connection to obtain Gradle and Android bui
 
 All production code, timer unit tests, and device smoke tests are Kotlin (.kt). Sources remain
 in the standard app/src/main/java, app/src/test/java, and app/src/androidTest/java directories,
-which support Kotlin. Gradle build scripts remain Groovy. The migration preserves the application
-ID, saved preferences, JSON backup format, audio assets, and native Android Views UI.
+which support Kotlin. Gradle build scripts remain Groovy. The application ID is
+`cc.koanwaves.meditationgarden`; Kotlin source packages retain their original namespace.
 
 ## Included
 
@@ -55,6 +55,9 @@ ID, saved preferences, JSON backup format, audio assets, and native Android View
   Sequence steps must use duration mode.
 - Preparation and paused time do not count as meditation. Stopping an open-ended session logs it.
   Sessions below one second are omitted.
+- The new application ID installs separately from `at.koan.meditationgarden` and does not
+  automatically transfer its data. Export routines, chants, and the logbook from the old app and
+  restore them in the new app. Garden data and AI API keys are not included in that backup.
 - Audio files are referenced by Android content URI rather than embedded in backups. Select them
   again after restoring on another device. Sound follows the device's media volume.
 - Losing audio focus pauses the session. Resume deliberately after a call or other audio interruption.
@@ -78,7 +81,7 @@ A device smoke runner is included. Build/install both APKs, then run:
 gradlew.bat assembleDebug assembleDebugAndroidTest
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb shell am instrument -w at.koan.meditationgarden.test/at.koan.meditationgarden.SmokeInstrumentation
+adb shell am instrument -w cc.koanwaves.meditationgarden.test/at.koan.meditationgarden.SmokeInstrumentation
 ```
 
 It checks navigation, decoding all five audio assets, backup idempotence and rejection,
