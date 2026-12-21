@@ -1,0 +1,1 @@
+Show the app version dynamically in the About dialog and exclude VCS info from release APKs.

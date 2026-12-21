@@ -159,10 +159,15 @@ class SettingsScreen(
         aiCard.addView(openAiActions)
 
         ui.command(content, "About Meditation Garden", Runnable {
+            val versionName = try {
+                host.packageManager.getPackageInfo(host.packageName, 0).versionName ?: "Unknown"
+            } catch (_: Exception) {
+                "Unknown"
+            }
             AlertDialog.Builder(host)
                 .setTitle("Meditation Garden")
                 .setIcon(host.applicationInfo.icon)
-                .setMessage("Version 1.0.0")
+                .setMessage("Version $versionName")
                 .setPositiveButton("OK", null)
                 .show()
         })
