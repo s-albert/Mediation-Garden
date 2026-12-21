@@ -1,0 +1,1 @@
+Prepare build configuration for F-Droid (pin Gradle wrapper SHA-256 checksum and disable Google Play dependency metadata block).
