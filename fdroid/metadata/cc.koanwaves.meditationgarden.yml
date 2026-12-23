@@ -1,6 +1,7 @@
 AntiFeatures:
   NonFreeNet:
-    en-US: Optional AI features connect to proprietary providers (Google Gemini, OpenAI) using the user's own API key.
+    en-US: Optional AI features connect to proprietary providers (Google Gemini, OpenAI) 
+      using the user's own API key.
 Categories:
   - Meditation
 License: GPL-3.0-or-later
