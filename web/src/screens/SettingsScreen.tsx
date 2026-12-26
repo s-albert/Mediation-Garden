@@ -221,7 +221,9 @@ export function SettingsScreen({
         <button type="button" className="btn" onClick={() => void saveBaseUrl()}>Save endpoint</button>
         <p className="note-text">
           Direct provider CORS preflights succeeded for the tested local development origin
-          (localhost:5173); deployed origins may differ. If your origin is blocked, use a trusted HTTPS
+          (localhost:5173). GitHub Pages uses the origin https://s-albert.github.io (the app is served
+          under /Meditation-Garden/); custom domains have a different origin. If your origin is blocked,
+          use a trusted HTTPS
           CORS-enabled proxy and set its base URL here; that proxy will receive your API key and request
           content too.
         </p>

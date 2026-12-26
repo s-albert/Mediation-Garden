@@ -1,1 +1,12 @@
 plugins { id 'com.android.application' version '9.5.3' apply false }
+
+tasks.register('runPwa', Exec) {
+    group = 'application'
+    description = 'Starts the PWA development server.'
+    workingDir = layout.projectDirectory.dir('web')
+    if (System.getProperty('os.name').toLowerCase().contains('windows')) {
+        commandLine 'cmd', '/c', 'npm', 'run', 'dev'
+    } else {
+        commandLine 'npm', 'run', 'dev'
+    }
+}

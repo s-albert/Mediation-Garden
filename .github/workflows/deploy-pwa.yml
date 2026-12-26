@@ -35,7 +35,7 @@ jobs:
         working-directory: web
         run: npm run build
         env:
-          VITE_BASE_PATH: /Mediation-Garden/
+          VITE_BASE_PATH: /Meditation-Garden/
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4
         with:
