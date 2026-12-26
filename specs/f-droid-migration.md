@@ -1,7 +1,7 @@
 ---  
 You:  
 Is it possible to publish the app to the F-droid store?
-Call: list_files(absolutePath=C:/Users/koan/Repos/Mediation-Garden, maxDepth=2)
+Call: list_files(absolutePath=C:/Users/koan/Repos/Meditation-Garden, maxDepth=2)
 Response:
 app/
 app/src/
@@ -34,7 +34,7 @@ app/proguard-rules.pro (2 lines)
 .idea/workspace.xml (452 lines)
 .idea/migrations.xml (10 lines)
 .idea/deviceManager.xml (13 lines)
-.idea/Mediation-Garden.iml (9 lines)
+.idea/Meditation-Garden.iml (9 lines)
 .idea/runConfigurations.xml (17 lines)
 .idea/appInsightsSettings.xml (23 lines)
 .idea/AndroidProjectSystem.xml (6 lines)
@@ -77,7 +77,7 @@ settings.gradle (8 lines)
 local.properties (9 lines)
 gradle.properties (11 lines)
 SEQUENCE_ADDON.md (42 lines)
-Call: read_file(absolutePath=C:/Users/koan/Repos/Mediation-Garden/app/build.gradle)
+Call: read_file(absolutePath=C:/Users/koan/Repos/Meditation-Garden/app/build.gradle)
 Response:
 plugins { id 'com.android.application'
 }
@@ -133,11 +133,11 @@ implementation 'com.android.billingclient:billing:9.1.0'
 testImplementation 'junit:junit:4.13.2'
 }
 
-Call: read_file(absolutePath=C:/Users/koan/Repos/Mediation-Garden/build.gradle)
+Call: read_file(absolutePath=C:/Users/koan/Repos/Meditation-Garden/build.gradle)
 Response:
 plugins { id 'com.android.application' version '9.5.3' apply false }
 
-Call: read_file(absolutePath=C:/Users/koan/Repos/Mediation-Garden/settings.gradle)
+Call: read_file(absolutePath=C:/Users/koan/Repos/Meditation-Garden/settings.gradle)
 Response:
 pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
 plugins {
@@ -147,7 +147,7 @@ dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_P
 rootProject.name = "Meditation Garden"
 include ':app'
 
-Call: read_file(absolutePath=C:/Users/koan/Repos/Mediation-Garden/README.md)
+Call: read_file(absolutePath=C:/Users/koan/Repos/Meditation-Garden/README.md)
 Response:
 # Meditation Garden for Android
 
@@ -260,7 +260,7 @@ is currently separate from the routines/chants/logbook JSON backup.
 
 While raking, place a second finger on the garden to align the rake with the line between your fingers. Move either finger to turn the rake; lift either finger to continue drawing with one finger at the last orientation. One gesture remains one undo action.
 
-Call: read_file(absolutePath=C:/Users/koan/Repos/Mediation-Garden/specs/quality-and-release.md)
+Call: read_file(absolutePath=C:/Users/koan/Repos/Meditation-Garden/specs/quality-and-release.md)
 Response:
 # Quality and Release Specification
 
@@ -314,7 +314,7 @@ The implementation relies on purchase results returned by the Play Billing clien
 The repository's `VALIDATION.md` reports successful builds, tests, lint, and Android test APK compilation for previous delivered builds, but some device smoke runs could not execute in the recorded sandbox because emulator acceleration or `adb.exe` launch was unavailable. Physical-device checks remain appropriate for audio focus, Bluetooth/headphones, cloud document providers, and manufacturer-specific battery restrictions.
 
 
-Call: list_files(absolutePath=C:/Users/koan/Repos/Mediation-Garden/app/src, maxDepth=5)
+Call: list_files(absolutePath=C:/Users/koan/Repos/Meditation-Garden/app/src, maxDepth=5)
 Response:
 main/
 main/res/
@@ -370,7 +370,7 @@ androidTest/java/
 androidTest/java/at/
 androidTest/java/at/koan/
 androidTest/java/at/koan/meditationgarden/
-Call: read_file(absolutePath=C:/Users/koan/Repos/Mediation-Garden/app/src/main/AndroidManifest.xml)
+Call: read_file(absolutePath=C:/Users/koan/Repos/Meditation-Garden/app/src/main/AndroidManifest.xml)
 Response:
   <?xml version="1.0" encoding="utf-8"?>
   <manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -398,7 +398,7 @@ Response:
       </application>
   </manifest>
 
-Call: read_file(absolutePath=C:/Users/koan/Repos/Mediation-Garden/SEQUENCE_ADDON.md)
+Call: read_file(absolutePath=C:/Users/koan/Repos/Meditation-Garden/SEQUENCE_ADDON.md)
 Response:
 # Sequence Builder paid add-on
 
@@ -442,7 +442,7 @@ On the Play internal testing track, verify:
 
 Reference: https://developer.android.com/google/play/billing/integrate
 
-Call: read_file(absolutePath=C:/Users/koan/Repos/Mediation-Garden/.git/config)
+Call: read_file(absolutePath=C:/Users/koan/Repos/Meditation-Garden/.git/config)
 Response:
 [core]
 repositoryformatversion = 0
@@ -452,7 +452,7 @@ logallrefupdates = true
 symlinks = false
 ignorecase = true
 [remote "origin"]
-url = https://github.com/s-albert/Mediation-Garden.git
+url = https://github.com/s-albert/Meditation-Garden.git
 fetch = +refs/heads/*:refs/remotes/origin/*
 [branch "main"]
 remote = origin
@@ -468,7 +468,7 @@ merge = refs/heads/feature/AppAddin
 remote = origin
 merge = refs/heads/feature/AI
 
-Call: list_files(absolutePath=C:/Users/koan/Repos/Mediation-Garden/app/src/main/java/at/koan/meditationgarden, maxDepth=3)
+Call: list_files(absolutePath=C:/Users/koan/Repos/Meditation-Garden/app/src/main/java/at/koan/meditationgarden, maxDepth=3)
 Response:
 Store.kt (242 lines)
 Routine.kt (124 lines)
@@ -488,7 +488,7 @@ SettingsScreen.kt (216 lines)
 GeminiApiClient.kt (466 lines)
 OpenAiApiClient.kt (406 lines)
 MeditationService.kt (468 lines)
-Call: read_file(absolutePath=C:/Users/koan/Repos/Mediation-Garden/.gitignore)
+Call: read_file(absolutePath=C:/Users/koan/Repos/Meditation-Garden/.gitignore)
 Response:
 # Gradle files
 .gradle/
@@ -527,7 +527,7 @@ google-services.json
 # Android Profiling
 *.hprof
 
-Call: read_file(absolutePath=C:/Users/koan/Repos/Mediation-Garden/gradle.properties)
+Call: read_file(absolutePath=C:/Users/koan/Repos/Meditation-Garden/gradle.properties)
 Response:
 org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
 android.useAndroidX=true
@@ -540,7 +540,7 @@ android.dependency.useConstraints=true
 android.r8.strictFullModeForKeepRules=false
 android.r8.optimizedResourceShrinking=false
 
-Call: read_file(absolutePath=C:/Users/koan/Repos/Mediation-Garden/app/src/main/java/at/koan/meditationgarden/SequenceAddon.kt)
+Call: read_file(absolutePath=C:/Users/koan/Repos/Meditation-Garden/app/src/main/java/at/koan/meditationgarden/SequenceAddon.kt)
 Response:
 package at.koan.meditationgarden
 
@@ -760,7 +760,7 @@ const val PRODUCT_ID = "sequence_builder"
       }
 }
 
-Call: read_file(absolutePath=C:/Users/koan/Repos/Mediation-Garden/specs/product-spec.md)
+Call: read_file(absolutePath=C:/Users/koan/Repos/Meditation-Garden/specs/product-spec.md)
 Response:
 # Product Specification
 
@@ -853,7 +853,7 @@ Garden drawing, history, and rake settings persist locally across navigation, ro
 - Windows VR integration, clipboard photography, and XML garden preferences.
 - Server-side Google Play purchase-token verification and refund notifications.
 
-Call: read_file(absolutePath=C:/Users/koan/Repos/Mediation-Garden/app/src/main/java/at/koan/meditationgarden/AiApiClient.kt)
+Call: read_file(absolutePath=C:/Users/koan/Repos/Meditation-Garden/app/src/main/java/at/koan/meditationgarden/AiApiClient.kt)
 Response:
 package at.koan.meditationgarden
 
@@ -929,7 +929,7 @@ class AiApiClient(private val provider: String = SecureKeyStore.PROVIDER_GEMINI)
       }
 }
 
-Call: read_file(absolutePath=C:/Users/koan/Repos/Mediation-Garden/gradle/gradle-daemon-jvm.properties)
+Call: read_file(absolutePath=C:/Users/koan/Repos/Meditation-Garden/gradle/gradle-daemon-jvm.properties)
 Response:
 #This file is generated by updateDaemonJvm
 toolchainUrl.FREE_BSD.AARCH64=https\://api.foojay.io/disco/v3.0/ids/4864812f35620a5a9360ffa74b412852/redirect
@@ -952,7 +952,7 @@ C:\Users\koan\.android\studio\agent\conversations\Meditation-Garden-40e7ebcc7543
 Here are the first 160 results:
 
 [Project source]
-C:/Users/koan/Repos/Mediation-Garden:
+C:/Users/koan/Repos/Meditation-Garden:
 README.md (111 lines):
 line 93: owners. This port does not assign a new license to the original material.
 SEQUENCE_ADDON.md (42 lines):
@@ -1117,7 +1117,7 @@ line 11830: 543:551:void com.android.billingclient.api.BillingClientImpl.queryPu
 line 11833: 552:555:void com.android.billingclient.api.BillingClientImpl.queryPurchasesAsync(com.android.billing...
 line 11836: 556:561:void com.android.billingclient.api.BillingClientImpl.queryPurchasesAsync(com.android.billing...
 line 11839: 562:567:void com.android.billingclient.api.BillingClientImpl.queryPurchasesAsync(com.android.billing...
-Call: read_file(absolutePath=C:/Users/koan/Repos/Mediation-Garden/app/src/main/java/at/koan/meditationgarden/MainActivity.kt, endLine=655, startLine=1)
+Call: read_file(absolutePath=C:/Users/koan/Repos/Meditation-Garden/app/src/main/java/at/koan/meditationgarden/MainActivity.kt, endLine=655, startLine=1)
 Response:
 package at.koan.meditationgarden
 
@@ -1774,7 +1774,7 @@ private var lastSessionActive = false
       }
 }
 
-Call: read_file(absolutePath=C:/Users/koan/Repos/Mediation-Garden/app/src/main/java/at/koan/meditationgarden/GeminiApiClient.kt, endLine=60, startLine=1)
+Call: read_file(absolutePath=C:/Users/koan/Repos/Meditation-Garden/app/src/main/java/at/koan/meditationgarden/GeminiApiClient.kt, endLine=60, startLine=1)
 Response:
 package at.koan.meditationgarden
 
@@ -1836,7 +1836,7 @@ private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
                           }
                       }
                   }
-Call: read_file(absolutePath=C:/Users/koan/Repos/Mediation-Garden/app/src/main/java/at/koan/meditationgarden/OpenAiApiClient.kt, endLine=60, startLine=1)
+Call: read_file(absolutePath=C:/Users/koan/Repos/Meditation-Garden/app/src/main/java/at/koan/meditationgarden/OpenAiApiClient.kt, endLine=60, startLine=1)
 Response:
 package at.koan.meditationgarden
 
@@ -1898,7 +1898,7 @@ private val executor = Executors.newSingleThreadExecutor()
   
                   val finalResult = responseText
                   val errorMsg = lastError
-Call: read_file(absolutePath=C:/Users/koan/Repos/Mediation-Garden/app/src/main/java/at/koan/meditationgarden/SecureKeyStore.kt, endLine=60, startLine=1)
+Call: read_file(absolutePath=C:/Users/koan/Repos/Meditation-Garden/app/src/main/java/at/koan/meditationgarden/SecureKeyStore.kt, endLine=60, startLine=1)
 Response:
 package at.koan.meditationgarden
 
@@ -1960,7 +1960,7 @@ private val prefs = context.getSharedPreferences("meditationgarden_secure", Cont
           }
       }
 
-Call: read_file(absolutePath=C:/Users/koan/Repos/Mediation-Garden/app/src/main/java/at/koan/meditationgarden/Store.kt, endLine=60, startLine=1)
+Call: read_file(absolutePath=C:/Users/koan/Repos/Meditation-Garden/app/src/main/java/at/koan/meditationgarden/Store.kt, endLine=60, startLine=1)
 Response:
 package at.koan.meditationgarden
 
@@ -2022,7 +2022,7 @@ private val prefs: SharedPreferences
           val list: MutableList<Routine> = ArrayList<Routine>()
           val a = array("sequence")
           try {
-Call: read_file(absolutePath=C:/Users/koan/Repos/Mediation-Garden/app/src/main/java/at/koan/meditationgarden/SettingsScreen.kt, endLine=100, startLine=1)
+Call: read_file(absolutePath=C:/Users/koan/Repos/Meditation-Garden/app/src/main/java/at/koan/meditationgarden/SettingsScreen.kt, endLine=100, startLine=1)
 Response:
 package at.koan.meditationgarden
 
@@ -2135,15 +2135,15 @@ Here is what currently blocks official F-Droid inclusion and what would need to 
 ### 1. Hard Blockers for Official F-Droid
 
 * **Proprietary Google Play Billing dependency**
-    * [app/build.gradle](file:///C:/Users/koan/Repos/Mediation-Garden/app/build.gradle#L51) includes `com.android.billingclient:billing:9.1.0`, used by [`SequenceAddon`](file:///C:/Users/koan/Repos/Mediation-Garden/app/src/main/java/at/koan/meditationgarden/SequenceAddon.kt#L11).
-    * F-Droid strictly forbids proprietary libraries/SDKs. Even though [`purchasesEnabled`](file:///C:/Users/koan/Repos/Mediation-Garden/app/src/main/java/at/koan/meditationgarden/SequenceAddon.kt#L86) is currently `false`, the Billing library is still compiled into the release binary.
-    * **Fix:** Add Gradle `productFlavors` (e.g., `play` and `foss`) so the `foss` flavor does not depend on `com.android.billingclient:billing` and provides a stub [`SequenceAddon`](file:///C:/Users/koan/Repos/Mediation-Garden/app/src/main/java/at/koan/meditationgarden/SequenceAddon.kt#L11) implementation.
+    * [app/build.gradle](file:///C:/Users/koan/Repos/Meditation-Garden/app/build.gradle#L51) includes `com.android.billingclient:billing:9.1.0`, used by [`SequenceAddon`](file:///C:/Users/koan/Repos/Meditation-Garden/app/src/main/java/at/koan/meditationgarden/SequenceAddon.kt#L11).
+    * F-Droid strictly forbids proprietary libraries/SDKs. Even though [`purchasesEnabled`](file:///C:/Users/koan/Repos/Meditation-Garden/app/src/main/java/at/koan/meditationgarden/SequenceAddon.kt#L86) is currently `false`, the Billing library is still compiled into the release binary.
+    * **Fix:** Add Gradle `productFlavors` (e.g., `play` and `foss`) so the `foss` flavor does not depend on `com.android.billingclient:billing` and provides a stub [`SequenceAddon`](file:///C:/Users/koan/Repos/Meditation-Garden/app/src/main/java/at/koan/meditationgarden/SequenceAddon.kt#L11) implementation.
 * **No FOSS license (and unclear asset licensing)**
     * F-Droid requires the entire app—**both source code and all bundled assets**—to be under a recognized open-source license (e.g., GPLv3, MIT, Apache-2.0).
-    * The repository currently has no `LICENSE` file, and [README.md](file:///C:/Users/koan/Repos/Mediation-Garden/README.md#L91-L93) states: *"Ownership of existing code and assets remains with their respective owners. This port does not assign a new license to the original material."*
+    * The repository currently has no `LICENSE` file, and [README.md](file:///C:/Users/koan/Repos/Meditation-Garden/README.md#L91-L93) states: *"Ownership of existing code and assets remains with their respective owners. This port does not assign a new license to the original material."*
     * **Fix:** Verify that the ported Windows Phone / ZenGarden code and the five `.wav` files in `app/src/main/assets/` are FOSS-licensed (or replace any non-free assets with CC0/FOSS equivalents) and add a `LICENSE` file to the repo.
 * **JetBrains JDK / Foojay toolchain pinning**
-    * [gradle/gradle-daemon-jvm.properties](file:///C:/Users/koan/Repos/Mediation-Garden/gradle/gradle-daemon-jvm.properties#L13-L14) requires `toolchainVendor=JETBRAINS` and [settings.gradle](file:///C:/Users/koan/Repos/Mediation-Garden/settings.gradle#L2-L4) applies `org.gradle.toolchains.foojay-resolver-convention`.
+    * [gradle/gradle-daemon-jvm.properties](file:///C:/Users/koan/Repos/Meditation-Garden/gradle/gradle-daemon-jvm.properties#L13-L14) requires `toolchainVendor=JETBRAINS` and [settings.gradle](file:///C:/Users/koan/Repos/Meditation-Garden/settings.gradle#L2-L4) applies `org.gradle.toolchains.foojay-resolver-convention`.
     * F-Droid's build server compiles offline using standard OpenJDK and cannot download external JVM distributions during the build.
     * **Fix:** Remove the JetBrains vendor constraint (or remove `gradle-daemon-jvm.properties`) so standard OpenJDK 21 works cleanly.
 
@@ -2153,7 +2153,7 @@ Here is what currently blocks official F-Droid inclusion and what would need to 
 
 * **AAB vs. source-built APKs:** Your open file (`app-release.aab`) is a Play App Bundle. F-Droid does not accept `.aab` uploads—its build servers clone your public Git repository and build a signed **APK** directly (`assembleRelease`).
 * **Google Play rating prompt:** Removed from the app. No Google Play rating dialog or store deep link remains in the source.
-* **AI providers (`NonFreeNet` Anti-Feature):** [`GeminiApiClient`](file:///C:/Users/koan/Repos/Mediation-Garden/app/src/main/java/at/koan/meditationgarden/GeminiApiClient.kt) and [`OpenAiApiClient`](file:///C:/Users/koan/Repos/Mediation-Garden/app/src/main/java/at/koan/meditationgarden/OpenAiApiClient.kt) connect to proprietary cloud APIs; F-Droid maintainers may apply the **`NonFreeNet`** Anti-Feature. The manifest declares internet access for these optional features.
+* **AI providers (`NonFreeNet` Anti-Feature):** [`GeminiApiClient`](file:///C:/Users/koan/Repos/Meditation-Garden/app/src/main/java/at/koan/meditationgarden/GeminiApiClient.kt) and [`OpenAiApiClient`](file:///C:/Users/koan/Repos/Meditation-Garden/app/src/main/java/at/koan/meditationgarden/OpenAiApiClient.kt) connect to proprietary cloud APIs; F-Droid maintainers may apply the **`NonFreeNet`** Anti-Feature. The manifest declares internet access for these optional features.
 * **Store metadata:** Fastlane metadata, an icon, a feature graphic, and screenshots are in `fastlane/metadata/android/en-US/`. A published release and an inclusion request or merge request to `fdroid/fdroiddata` are still needed.
 
 ### Alternative: Custom F-Droid Repository

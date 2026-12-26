@@ -5,11 +5,11 @@ AntiFeatures:
 Categories:
   - Meditation
 License: GPL-3.0-or-later
-SourceCode: https://github.com/s-albert/Mediation-Garden
-IssueTracker: https://github.com/s-albert/Mediation-Garden/issues
+SourceCode: https://github.com/s-albert/Meditation-Garden
+IssueTracker: https://github.com/s-albert/Meditation-Garden/issues
 
 RepoType: git
-Repo: https://github.com/s-albert/Mediation-Garden.git
+Repo: https://github.com/s-albert/Meditation-Garden.git
 
 Builds:
   - versionName: 1.0.4

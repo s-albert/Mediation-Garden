@@ -23,6 +23,14 @@ gradlew.bat assembleDebug testDebugUnitTest lintDebug
 On macOS/Linux use ./gradlew. The debug APK is app/build/outputs/apk/debug/app-debug.apk.
 The first build requires an internet connection to obtain Gradle and Android build dependencies.
 
+## Progressive Web App
+
+The offline-capable web version is in `web/`. From that directory, run `npm ci` and then
+`npm run dev`; `npm run typecheck`, `npm run test`, and `npm run build` provide local checks.
+The `Deploy PWA to GitHub Pages` workflow builds it with the `/Meditation-Garden/` base path
+and deploys the static output when changes reach `develop` (or when manually dispatched).
+GitHub Pages must use GitHub Actions as its publishing source.
+
 All production code, timer unit tests, and device smoke tests are Kotlin (.kt). Sources remain
 in the standard app/src/main/java, app/src/test/java, and app/src/androidTest/java directories,
 which support Kotlin. Gradle build scripts remain Groovy. The application ID is
